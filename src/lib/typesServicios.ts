@@ -9,6 +9,7 @@ export interface ServicioFormacionDB {
   formacion_id: number
   fecha: string
   situacion: SituacionFormacion
+  dotacion_personal: number | null
   created_at: string
 }
 
@@ -20,24 +21,36 @@ export interface ServicioLocomotoraDB {
   fecha: string
   situacion: SituacionLocomotora
   servicio: TipoServicioLocomotora
+  dotacion_personal: number | null
   created_at: string
 }
 
 export type ServicioLocomotora = ServicioLocomotoraDB
 
-export type CamposEditablesServicioFormacion = { fecha: string; situacion: SituacionFormacion }
+export type CamposEditablesServicioFormacion = {
+  fecha: string
+  situacion: SituacionFormacion
+  dotacion_personal: number | null
+}
 export type CamposEditablesServicioLocomotora = {
   fecha: string
   situacion: SituacionLocomotora
   servicio: TipoServicioLocomotora
+  dotacion_personal: number | null
 }
 
-export type NuevaServicioFormacion = { formacion_id: number; fecha: string; situacion: SituacionFormacion }
+export type NuevaServicioFormacion = {
+  formacion_id: number
+  fecha: string
+  situacion: SituacionFormacion
+  dotacion_personal: number | null
+}
 export type NuevaServicioLocomotora = {
   locomotora_id: number
   fecha: string
   situacion: SituacionLocomotora
   servicio: TipoServicioLocomotora
+  dotacion_personal: number | null
 }
 
 function claveOrden(v: { fecha: string; created_at: string }): string {

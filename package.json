@@ -13,7 +13,7 @@
     "setup:cuentas": "node scripts/setup-cuentas.mjs"
   },
   "dependencies": {
-    "@insforge/sdk": "^1.5.2",
+    "@supabase/supabase-js": "^2.120.0",
     "@tailwindcss/vite": "^4.3.3",
     "clsx": "^2.1.1",
     "cn": "^0.3.0",

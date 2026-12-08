@@ -1,14 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from "react"
-import type { SocketMessage } from "@insforge/sdk"
-import { insforge } from "../lib/insforge"
+import { supabase } from "../lib/supabase"
 import type { CamposEditablesFachadaEntorno, FachadaEntorno, FachadaEntornoDB, NuevaFachadaEntorno } from "../lib/typesFachadaEntorno"
 import { ordenarPorRecienteFachada } from "../lib/typesFachadaEntorno"
 import { addOp, getOps, removeOp } from "../lib/offline"
 
 const TABLA = "fachada_entorno"
-const CANAL = "fachada_entorno"
-const EVENTO_CAMBIO = "fachada_entorno:changed"
-const EVENTO_BORRADO = "fachada_entorno:deleted"
 
 export function useFachadaEntorno() {
   const [registros, setRegistros] = useState<FachadaEntorno[]>([])
@@ -29,7 +25,7 @@ export function useFachadaEntorno() {
     if (ops.length === 0) return
     for (const op of ops) {
       if (op.tipo === "insert") {
-        const { data, error: err } = await insforge.database.from(TABLA).insert([op.campos]).select().single()
+        const { data, error: err } = await supabase.from(TABLA).insert([op.campos]).select().single()
         if (err) continue
         const real = data as FachadaEntornoDB
         setRegistros((prev) =>
@@ -37,11 +33,11 @@ export function useFachadaEntorno() {
         )
         await removeOp(op.id)
       } else if (op.tipo === "delete") {
-        const { error: err } = await insforge.database.from(TABLA).delete().eq("id", op.registroId)
+        const { error: err } = await supabase.from(TABLA).delete().eq("id", op.registroId)
         if (err) continue
         await removeOp(op.id)
       } else {
-        const { error: err } = await insforge.database.from(TABLA).update(op.campos).eq("id", op.registroId)
+        const { error: err } = await supabase.from(TABLA).update(op.campos).eq("id", op.registroId)
         if (err) continue
         await removeOp(op.id)
       }
@@ -51,7 +47,7 @@ export function useFachadaEntorno() {
 
   const load = useCallback(async () => {
     setLoading(true)
-    const { data, error: err } = await insforge.database.from(TABLA).select("*").order("created_at", { ascending: false })
+    const { data, error: err } = await supabase.from(TABLA).select("*").order("created_at", { ascending: false })
     if (err) setError(err.message)
     else if (data) setRegistros(ordenarPorRecienteFachada(data as FachadaEntornoDB[]))
     setLoading(false)
@@ -69,34 +65,31 @@ export function useFachadaEntorno() {
     window.addEventListener("online", onOnline)
     window.addEventListener("offline", onOffline)
 
-    const onCambio = (msg: SocketMessage) => {
-      const nuevo = msg as unknown as FachadaEntornoDB | null
-      if (!nuevo?.id) return
-      setRegistros((prev) => {
-        const existe = prev.some((z) => z.id === nuevo.id)
-        if (existe) return prev.map((z) => (z.id === nuevo.id ? (nuevo as FachadaEntorno) : z))
-        return ordenarPorRecienteFachada([nuevo as FachadaEntorno, ...prev.filter((z) => z.id !== nuevo.id)])
+    const channel = supabase
+      .channel("fachada-entorno-changes")
+      .on("postgres_changes", { event: "*", schema: "public", table: "fachada_entorno" }, (payload) => {
+        if (payload.eventType === "DELETE") {
+          const viejo = payload.old as Partial<FachadaEntornoDB>
+          if (!viejo?.id) return
+          setRegistros((prev) => prev.filter((z) => z.id !== viejo.id))
+          return
+        }
+        const nuevo = payload.new as FachadaEntornoDB
+        if (!nuevo?.id) return
+        setRegistros((prev) => {
+          const existe = prev.some((z) => z.id === nuevo.id)
+          if (existe) return prev.map((z) => (z.id === nuevo.id ? (nuevo as FachadaEntorno) : z))
+          return ordenarPorRecienteFachada([nuevo as FachadaEntorno, ...prev.filter((z) => z.id !== nuevo.id)])
+        })
       })
-    }
-    const onBorrado = (msg: SocketMessage) => {
-      const viejo = msg as unknown as FachadaEntornoDB | null
-      if (!viejo?.id) return
-      setRegistros((prev) => prev.filter((z) => z.id !== viejo.id))
-    }
-
-    insforge.realtime.on(EVENTO_CAMBIO, onCambio)
-    insforge.realtime.on(EVENTO_BORRADO, onBorrado)
-    void insforge.realtime
-      .connect()
-      .then(() => insforge.realtime.subscribe(CANAL))
-      .catch((e) => console.error("Error realtime fachada_entorno:", e))
+      .subscribe((status) => {
+        if (status === "CHANNEL_ERROR") console.error("Error realtime fachada entorno")
+      })
 
     return () => {
       window.removeEventListener("online", onOnline)
       window.removeEventListener("offline", onOffline)
-      insforge.realtime.off(EVENTO_CAMBIO, onCambio)
-      insforge.realtime.off(EVENTO_BORRADO, onBorrado)
-      insforge.realtime.unsubscribe(CANAL)
+      void supabase.removeChannel(channel)
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])

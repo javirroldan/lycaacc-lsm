@@ -1,7 +1,7 @@
 import { useState } from "react"
 import { KeyRound, Loader2, ShieldCheck } from "lucide-react"
 import { OtpInput, type OtpStatus } from "./ui/otp-input"
-import { insforgeConfigurado } from "../lib/insforge"
+import { supabaseConfigurado } from "../lib/supabase"
 
 interface Props {
   onIniciarPorCodigo: (codigo: string) => Promise<string | null>
@@ -26,11 +26,11 @@ export function AuthView({ onIniciarPorCodigo }: Props) {
     setCargando(false)
   }
 
-  if (!insforgeConfigurado) {
+  if (!supabaseConfigurado) {
     return (
       <LoadingScreen
-        titulo="Falta la configuración de InsForge"
-        detalle="Definí VITE_INSFORGE_URL y VITE_INSFORGE_ANON_KEY en el archivo .env"
+        titulo="Falta la configuración de Supabase"
+        detalle="Definí VITE_SUPABASE_URL y VITE_SUPABASE_ANON_KEY en el archivo .env"
       />
     )
   }

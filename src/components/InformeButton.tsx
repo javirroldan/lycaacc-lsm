@@ -9,6 +9,7 @@ import type { Lavado } from "../lib/typesLavado"
 import type { Basural } from "../lib/typesBasurales"
 import type { ZonaCritica } from "../lib/typesZonaCritica"
 import type { FachadaEntorno } from "../lib/typesFachadaEntorno"
+import { ESTACIONES_FACHADA } from "../lib/typesFachadaEntorno"
 
 type TipoInforme = "formaciones" | "locomotoras" | "lavados" | "basurales" | "zona_critica" | "fachada_entorno"
 
@@ -27,7 +28,7 @@ export function InformeButton({ tipo, datos, tema, tituloModal, etiqueta = "Info
   const [listo, setListo] = useState<{ doc: jsPDF; nombre: string } | null>(null)
   const t = TEMAS[tema]
 
-  const generar = async (desde?: string, hasta?: string) => {
+  const generar = async (desde?: string, hasta?: string, estacion?: string) => {
     setGenerando(true)
     setError(null)
     try {
@@ -47,8 +48,13 @@ export function InformeButton({ tipo, datos, tema, tituloModal, etiqueta = "Info
         doc = await report.generarInformeBasurales(datos as Basural[], desde, hasta)
         nombre = `informe-basurales-${new Date().toISOString().slice(0, 10)}`
       } else if (tipo === "fachada_entorno") {
-        doc = await report.generarInformeFachadaEntorno(datos as FachadaEntorno[], desde, hasta)
-        nombre = `informe-fachada-entorno-${new Date().toISOString().slice(0, 10)}`
+        const todos = datos as FachadaEntorno[]
+        const filtrados = estacion ? todos.filter((r) => r.estacion === estacion) : todos
+        doc = await report.generarInformeFachadaEntorno(filtrados, desde, hasta)
+        const fecha = new Date().toISOString().slice(0, 10)
+        nombre = estacion
+          ? `informe-fachada-entorno-${estacion.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-zA-Z0-9]+/g, "-").replace(/^-|-$/g, "").toLowerCase()}-${fecha}`
+          : `informe-fachada-entorno-${fecha}`
       } else {
         doc = await report.generarInformeZonaCritica(datos as ZonaCritica[], desde, hasta)
         nombre = `informe-zona-critica-${new Date().toISOString().slice(0, 10)}`
@@ -128,10 +134,11 @@ export function InformeButton({ tipo, datos, tema, tituloModal, etiqueta = "Info
         abierto={rangoAbierto}
         titulo={tituloModal}
         tema={tema}
+        estaciones={tipo === "fachada_entorno" ? ESTACIONES_FACHADA : undefined}
         onCerrar={() => setRangoAbierto(false)}
-        onGenerar={(desde, hasta) => {
+        onGenerar={(desde, hasta, estacion) => {
           setRangoAbierto(false)
-          void generar(desde, hasta)
+          void generar(desde, hasta, estacion)
         }}
       />
 

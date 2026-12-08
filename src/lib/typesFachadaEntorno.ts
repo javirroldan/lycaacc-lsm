@@ -103,6 +103,7 @@ export interface FachadaEntornoDB {
   id: number
   estacion: string | null
   fecha: string | null
+  dotacion_personal: number | null
   proveedor: string | null
   oc: string | null
   sector_intervenciones: string | null
@@ -132,6 +133,7 @@ export function fachadaEntornoVacia(fechaHoy: string, estacion: string): NuevaFa
   return {
     estacion,
     fecha: fechaHoy,
+    dotacion_personal: null,
     proveedor: "",
     oc: "",
     sector_intervenciones: "",

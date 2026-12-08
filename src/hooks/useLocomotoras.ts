@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react"
-import type { SocketMessage } from "@insforge/sdk"
-import { insforge } from "../lib/insforge"
+import { supabase } from "../lib/supabase"
 import { calcularDias } from "../lib/dates"
 import { ordenarPorCriticidadLoco, semaforoLoco } from "../lib/datesLocomotoras"
 import type { CamposEditablesLocomotora, Locomotora, LocomotoraDB } from "../lib/typesLocomotoras"
@@ -13,13 +12,7 @@ import {
 } from "../lib/typesServicios"
 import { addOp, getOps, removeOp } from "../lib/offline"
 
-const CANAL = "locomotoras"
-const EVENTO_CAMBIO = "locomotora:changed"
-const EVENTO_BORRADO = "locomotora:deleted"
 
-const CANAL_SERVICIOS = "servicios_locomotoras"
-const EVENTO_SERVICIO_CAMBIO = "servicio_locomotora:changed"
-const EVENTO_SERVICIO_BORRADO = "servicio_locomotora:deleted"
 
 // Deriva ultima, estado y servicio de la locomotora a partir del historial
 // de lavados. La Situación y el Servicio de la card son los del registro más reciente.
@@ -55,9 +48,9 @@ export function useLocomotoras() {
     const ops = await getOps("serviciosLocomotoras")
     for (const op of ops) {
       if (op.tipo === "insert") {
-        const { data, error: err } = await insforge.database
+        const { data, error: err } = await supabase
           .from("servicios_locomotoras")
-          .upsert(op.campos)
+          .upsert(op.campos as any)
           .select()
           .single()
         if (err) continue
@@ -74,16 +67,16 @@ export function useLocomotoras() {
         )
         await removeOp(op.id)
       } else if (op.tipo === "delete") {
-        const { error: err } = await insforge.database
+        const { error: err } = await supabase
           .from("servicios_locomotoras")
           .delete()
           .eq("id", op.registroId)
         if (err) continue
         await removeOp(op.id)
       } else {
-        const { error: err } = await insforge.database
+        const { error: err } = await supabase
           .from("servicios_locomotoras")
-          .update(op.campos)
+          .update(op.campos as any)
           .eq("id", op.registroId)
         if (err) continue
         await removeOp(op.id)
@@ -96,9 +89,9 @@ export function useLocomotoras() {
       return
     }
     for (const op of opsRow) {
-      const { error } = await insforge.database
+      const { error } = await supabase
         .from("locomotoras")
-        .update(op.campos)
+        .update(op.campos as any)
         .eq("id", op.registroId)
       if (error) continue
       await removeOp(op.id)
@@ -109,14 +102,14 @@ export function useLocomotoras() {
   const load = useCallback(async () => {
     setLoading(true)
     setError(null)
-    let res = await insforge.database.from("locomotoras").select("*").eq("archivada", false).order("ultima")
+    let res = await supabase.from("locomotoras").select("*").eq("archivada", false).order("ultima")
     // Compatibilidad: si la migración de archivado aún no se aplicó, reintentar sin filtro
     if (res.error) {
-      res = await insforge.database.from("locomotoras").select("*").order("ultima")
+      res = await supabase.from("locomotoras").select("*").order("ultima")
     }
     const [{ data, error: err }, serviciosRes] = await Promise.all([
       Promise.resolve(res),
-      insforge.database.from("servicios_locomotoras").select("*").order("fecha"),
+      supabase.from("servicios_locomotoras").select("*").order("fecha"),
     ])
     if (err) {
       setError(err.message)
@@ -166,77 +159,63 @@ export function useLocomotoras() {
     window.addEventListener("online", onOnline)
     window.addEventListener("offline", onOffline)
 
-    const onCambio = (msg: SocketMessage) => {
-      const nuevo = msg as unknown as LocomotoraDB | null
-      if (!nuevo?.id) return
-      if (nuevo.archivada) {
-        setLocomotoras((prev) => prev.filter((l) => l.id !== nuevo.id))
-        return
-      }
-      setLocomotoras((prev) => {
-        const existe = prev.some((l) => l.id === nuevo.id)
-        if (existe) {
-          return ordenarPorCriticidadLoco(
-            prev.map((l) => (l.id === nuevo.id ? aLocomotora(nuevo as LocomotoraDB, l.historial) : l)),
-          )
+    const channel = supabase
+      .channel("locomotoras-changes")
+      .on("postgres_changes", { event: "*", schema: "public", table: "locomotoras" }, (payload) => {
+        if (payload.eventType === "DELETE") {
+          const viejo = payload.old as Partial<LocomotoraDB>
+          if (!viejo?.id) return
+          setLocomotoras((prev) => prev.filter((l) => l.id !== viejo.id))
+          return
         }
-        return ordenarPorCriticidadLoco([...prev, aLocomotora(nuevo as LocomotoraDB, [])])
+        const nuevo = payload.new as LocomotoraDB
+        if (!nuevo?.id) return
+        if (nuevo.archivada) {
+          setLocomotoras((prev) => prev.filter((l) => l.id !== nuevo.id))
+          return
+        }
+        setLocomotoras((prev) => {
+          const existe = prev.some((l) => l.id === nuevo.id)
+          if (existe) {
+            return ordenarPorCriticidadLoco(prev.map((l) => (l.id === nuevo.id ? aLocomotora(nuevo, l.historial) : l)))
+          }
+          return ordenarPorCriticidadLoco([...prev, aLocomotora(nuevo, [])])
+        })
       })
-    }
-
-    const onBorrado = (msg: SocketMessage) => {
-      const viejo = msg as unknown as LocomotoraDB | null
-      if (!viejo?.id) return
-      setLocomotoras((prev) => prev.filter((l) => l.id !== viejo.id))
-    }
-
-    const onServicioCambio = (msg: SocketMessage) => {
-      const s = msg as unknown as ServicioLocomotoraDB | null
-      if (!s?.id) return
-      setLocomotoras((prev) =>
-        ordenarPorCriticidadLoco(
-          prev.map((l) => {
-            if (l.id !== s.locomotora_id) return l
-            const existe = l.historial.some((x) => x.id === s.id)
-            const hist = existe
-              ? l.historial.map((x) => (x.id === s.id ? (s as ServicioLocomotora) : x))
-              : ordenarServicios([...l.historial, s as ServicioLocomotora])
-            return derivarLocomotora(l, hist)
-          }),
-        ),
-      )
-    }
-
-    const onServicioBorrado = (msg: SocketMessage) => {
-      const viejo = msg as unknown as ServicioLocomotoraDB | null
-      if (!viejo?.id) return
-      setLocomotoras((prev) =>
-        ordenarPorCriticidadLoco(
-          prev.map((l) =>
-            l.id !== viejo.locomotora_id ? l : derivarLocomotora(l, l.historial.filter((x) => x.id !== viejo.id)),
+      .on("postgres_changes", { event: "*", schema: "public", table: "servicios_locomotoras" }, (payload) => {
+        if (payload.eventType === "DELETE") {
+          const viejo = payload.old as Partial<ServicioLocomotoraDB>
+          if (!viejo?.id) return
+          setLocomotoras((prev) =>
+            ordenarPorCriticidadLoco(
+              prev.map((l) => (l.id !== viejo.locomotora_id ? l : derivarLocomotora(l, l.historial.filter((x) => x.id !== viejo.id)))),
+            ),
+          )
+          return
+        }
+        const sreg = payload.new as ServicioLocomotoraDB
+        if (!sreg?.id) return
+        setLocomotoras((prev) =>
+          ordenarPorCriticidadLoco(
+            prev.map((l) => {
+              if (l.id !== sreg.locomotora_id) return l
+              const existe = l.historial.some((x) => x.id === sreg.id)
+              const hist = existe
+                ? l.historial.map((x) => (x.id === sreg.id ? (sreg as ServicioLocomotora) : x))
+                : ordenarServicios([...l.historial, sreg as ServicioLocomotora])
+              return derivarLocomotora(l, hist)
+            }),
           ),
-        ),
-      )
-    }
-
-    insforge.realtime.on(EVENTO_CAMBIO, onCambio)
-    insforge.realtime.on(EVENTO_BORRADO, onBorrado)
-    insforge.realtime.on(EVENTO_SERVICIO_CAMBIO, onServicioCambio)
-    insforge.realtime.on(EVENTO_SERVICIO_BORRADO, onServicioBorrado)
-    void insforge.realtime
-      .connect()
-      .then(() => Promise.all([insforge.realtime.subscribe(CANAL), insforge.realtime.subscribe(CANAL_SERVICIOS)]))
-      .catch((e) => console.error("Error al suscribirse a realtime de locomotoras:", e))
+        )
+      })
+      .subscribe((status) => {
+        if (status === "CHANNEL_ERROR") console.error("Error al suscribirse a realtime de locomotoras")
+      })
 
     return () => {
       window.removeEventListener("online", onOnline)
       window.removeEventListener("offline", onOffline)
-      insforge.realtime.off(EVENTO_CAMBIO, onCambio)
-      insforge.realtime.off(EVENTO_BORRADO, onBorrado)
-      insforge.realtime.off(EVENTO_SERVICIO_CAMBIO, onServicioCambio)
-      insforge.realtime.off(EVENTO_SERVICIO_BORRADO, onServicioBorrado)
-      insforge.realtime.unsubscribe(CANAL)
-      insforge.realtime.unsubscribe(CANAL_SERVICIOS)
+      void supabase.removeChannel(channel)
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
@@ -264,7 +243,13 @@ export function useLocomotoras() {
   )
 
   const agregarServicio = useCallback(
-    async (locomotoraId: number, fecha: string, situacion: SituacionLocomotora, servicio: TipoServicioLocomotora) => {
+    async (
+      locomotoraId: number,
+      fecha: string,
+      situacion: SituacionLocomotora,
+      servicio: TipoServicioLocomotora,
+      dotacion_personal: number | null,
+    ) => {
       const base = locomotorasRef.current.find((x) => x.id === locomotoraId)
       if (!base) return
       if (base.historial.some((s) => s.fecha === fecha)) return
@@ -275,13 +260,14 @@ export function useLocomotoras() {
         fecha,
         situacion,
         servicio,
+        dotacion_personal,
         created_at: new Date().toISOString(),
       }
       mutarServicio(locomotoraId, [...base.historial, temp])
       await addOp(
         "serviciosLocomotoras",
         tempId,
-        { locomotora_id: locomotoraId, fecha, situacion, servicio },
+        { locomotora_id: locomotoraId, fecha, situacion, servicio, dotacion_personal },
         "insert",
       )
       await refreshPendientes()
@@ -297,15 +283,16 @@ export function useLocomotoras() {
       fecha: string,
       situacion: SituacionLocomotora,
       servicio: TipoServicioLocomotora,
+      dotacion_personal: number | null,
     ) => {
       const base = locomotorasRef.current.find((x) => x.id === locomotoraId)
       if (!base) return
       if (base.historial.some((s) => s.id !== servicioId && s.fecha === fecha)) return
       mutarServicio(
         locomotoraId,
-        base.historial.map((s) => (s.id === servicioId ? { ...s, fecha, situacion, servicio } : s)),
+        base.historial.map((s) => (s.id === servicioId ? { ...s, fecha, situacion, servicio, dotacion_personal } : s)),
       )
-      await addOp("serviciosLocomotoras", servicioId, { fecha, situacion, servicio })
+      await addOp("serviciosLocomotoras", servicioId, { fecha, situacion, servicio, dotacion_personal })
       await refreshPendientes()
       if (navigator.onLine) syncPending()
     },

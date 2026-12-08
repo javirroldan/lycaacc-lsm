@@ -2,7 +2,9 @@ import { useState } from "react"
 import { CalendarDays, Check, ChevronDown, ChevronUp, Pencil, Plus, Save, Trash2 } from "lucide-react"
 import { ConfirmModal } from "./ConfirmModal"
 import { DateSelect } from "./DateSelect"
+import { DropdownSelect } from "./DropdownSelect"
 import { SituacionSelect } from "./SituacionSelect"
+import { OPCIONES_DOTACION } from "../lib/dotacion"
 import { fmtDMY, fmtFechaLavado } from "../lib/dates"
 import { colorDias } from "../lib/semaforo"
 import type { UmbralesSemaforo } from "../lib/semaforoConfig"
@@ -28,8 +30,8 @@ interface Props {
   editor: boolean
   umbrales: UmbralesSemaforo
   onCambio: (id: number, campos: { anteultima?: string | null; ultima?: string | null; estado?: Estado; descripcion?: string | null }) => void
-  onAgregarServicio: (formacionId: number, fecha: string, situacion: SituacionFormacion) => void
-  onCambioServicio: (servicioId: number, formacionId: number, fecha: string, situacion: SituacionFormacion) => void
+  onAgregarServicio: (formacionId: number, fecha: string, situacion: SituacionFormacion, dotacion_personal: number | null) => void
+  onCambioServicio: (servicioId: number, formacionId: number, fecha: string, situacion: SituacionFormacion, dotacion_personal: number | null) => void
   onEliminarServicio: (servicioId: number, formacionId: number) => void
 }
 
@@ -38,11 +40,16 @@ export function FormationCard({ formacion: f, editor, umbrales, onCambio, onAgre
   const [abierto, setAbierto] = useState(false)
   const [modoEdicion, setModoEdicion] = useState(false)
   const [editandoServicioId, setEditandoServicioId] = useState<number | null>(null)
-  const [borradorServicio, setBorradorServicio] = useState<{ fecha: string; situacion: Estado }>({ fecha: "", situacion: "activa" })
+  const [borradorServicio, setBorradorServicio] = useState<{ fecha: string; situacion: Estado; dotacion_personal: number | null }>({
+    fecha: "",
+    situacion: "activa",
+    dotacion_personal: null,
+  })
   const [descBorrador, setDescBorrador] = useState(f.descripcion ?? "")
   const [agregando, setAgregando] = useState(false)
   const [nuevaFecha, setNuevaFecha] = useState("")
   const [nuevaSituacion, setNuevaSituacion] = useState<Estado>(f.estado)
+  const [nuevaDotacion, setNuevaDotacion] = useState<number | null>(null)
   const [aEliminarServicio, setAEliminarServicio] = useState<ServicioFormacion | null>(null)
 
   const entrarEdicion = () => {
@@ -56,21 +63,28 @@ export function FormationCard({ formacion: f, editor, umbrales, onCambio, onAgre
   }
 
   const entrarEdicionServicio = (s: ServicioFormacion) => {
-    setBorradorServicio({ fecha: s.fecha, situacion: s.situacion as Estado })
+    setBorradorServicio({ fecha: s.fecha, situacion: s.situacion as Estado, dotacion_personal: s.dotacion_personal ?? null })
     setEditandoServicioId(s.id)
   }
 
   const guardarServicio = () => {
     if (borradorServicio.fecha) {
-      onCambioServicio(editandoServicioId!, f.id, borradorServicio.fecha, borradorServicio.situacion as SituacionFormacion)
+      onCambioServicio(
+        editandoServicioId!,
+        f.id,
+        borradorServicio.fecha,
+        borradorServicio.situacion as SituacionFormacion,
+        borradorServicio.dotacion_personal,
+      )
     }
     setEditandoServicioId(null)
   }
 
   const guardarNuevo = () => {
-    if (nuevaFecha) onAgregarServicio(f.id, nuevaFecha, nuevaSituacion as SituacionFormacion)
+    if (nuevaFecha) onAgregarServicio(f.id, nuevaFecha, nuevaSituacion as SituacionFormacion, nuevaDotacion)
     setNuevaFecha("")
     setNuevaSituacion(f.estado)
+    setNuevaDotacion(null)
     setAgregando(false)
   }
 
@@ -161,6 +175,17 @@ export function FormationCard({ formacion: f, editor, umbrales, onCambio, onAgre
                           className="flex-1"
                         />
                       </div>
+                      <div className="flex items-center justify-between gap-3">
+                        <span className="text-xs text-slate-500 w-24 shrink-0">Dotación de personal</span>
+                        <DropdownSelect
+                          value={borradorServicio.dotacion_personal}
+                          options={OPCIONES_DOTACION}
+                          onChange={(v) => setBorradorServicio((b) => ({ ...b, dotacion_personal: v }))}
+                          placeholder="—"
+                          tema="azul"
+                          className="flex-1"
+                        />
+                      </div>
                       <div className="flex flex-col gap-1.5">
                         <span className="text-xs text-slate-500">Situación al ingresar</span>
                         <SituacionSelect
@@ -193,11 +218,14 @@ export function FormationCard({ formacion: f, editor, umbrales, onCambio, onAgre
                     </div>
                   ) : (
                     <div className="flex items-center justify-between gap-3">
-                      <div className="flex items-center gap-2">
-                        <span className="w-2 h-2 rounded-full bg-blue-500" />
-                        <span className="text-sm font-medium text-slate-700">
-                          Lavado {fmtFechaLavado(s.fecha) || "—"}
-                        </span>
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2">
+                          <span className="w-2 h-2 rounded-full bg-blue-500 shrink-0" />
+                          <span className="text-sm font-medium text-slate-700">
+                            Lavado {fmtFechaLavado(s.fecha) || "—"}
+                          </span>
+                        </div>
+                        <p className="text-xs text-slate-500 mt-0.5 ml-4">Dotación de personal: {s.dotacion_personal ?? "—"}</p>
                       </div>
                       {modoEdicion && editor ? (
                         <div className="flex gap-2">
@@ -279,6 +307,7 @@ export function FormationCard({ formacion: f, editor, umbrales, onCambio, onAgre
                   e.stopPropagation()
                   setNuevaFecha("")
                   setNuevaSituacion(f.estado)
+                  setNuevaDotacion(null)
                   setAgregando(true)
                 }}
                 className="inline-flex items-center gap-1.5 flex-1 justify-center px-3 py-2 rounded-lg bg-brand text-white text-sm font-semibold hover:bg-brand-strong transition cursor-pointer"
@@ -302,6 +331,17 @@ export function FormationCard({ formacion: f, editor, umbrales, onCambio, onAgre
                   className="flex-1"
                 />
               </div>
+              <div className="flex items-center justify-between gap-3">
+                <span className="text-xs text-slate-500 w-24 shrink-0">Dotación de personal</span>
+                <DropdownSelect
+                  value={nuevaDotacion}
+                  options={OPCIONES_DOTACION}
+                  onChange={setNuevaDotacion}
+                  placeholder="—"
+                  tema="azul"
+                  className="flex-1"
+                />
+              </div>
               <div className="flex flex-col gap-1.5">
                 <span className="text-xs text-slate-500">Situación al ingresar</span>
                 <SituacionSelect
@@ -316,6 +356,7 @@ export function FormationCard({ formacion: f, editor, umbrales, onCambio, onAgre
                   onClick={(e) => {
                     e.stopPropagation()
                     setNuevaFecha("")
+                    setNuevaDotacion(null)
                     setAgregando(false)
                   }}
                   className="inline-flex items-center justify-center flex-1 px-3 py-2 rounded-lg bg-white border border-slate-300 text-slate-700 text-sm font-semibold hover:bg-slate-50 transition cursor-pointer"

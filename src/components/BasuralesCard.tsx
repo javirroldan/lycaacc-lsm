@@ -46,6 +46,7 @@ export function BasuralesCard({ registro: r, editor, onEditar, onEliminar }: Pro
         <div className="p-4 space-y-3">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
             <Fila label="Orden de servicio" value={r.orden_servicio} />
+            <Fila label="Dotación de personal" value={r.dotacion_personal == null ? null : String(r.dotacion_personal)} />
             <Fila label="OC" value={r.oc} />
             <Fila label="Domicilio de intervenciones" value={r.domicilio} />
             <Fila label="Horarios" value={r.horarios} />

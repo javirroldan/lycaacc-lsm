@@ -1,14 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from "react"
-import type { SocketMessage } from "@insforge/sdk"
-import { insforge } from "../lib/insforge"
+import { supabase } from "../lib/supabase"
 import type { Basural, BasuralDB, CamposEditablesBasural, NuevoBasural } from "../lib/typesBasurales"
 import { ordenarPorRecienteBasural } from "../lib/typesBasurales"
 import { addOp, getOps, removeOp } from "../lib/offline"
 
 const TABLA = "basurales"
-const CANAL = "basurales"
-const EVENTO_CAMBIO = "basural:changed"
-const EVENTO_BORRADO = "basural:deleted"
 
 export function useBasurales() {
   const [basurales, setBasurales] = useState<Basural[]>([])
@@ -29,7 +25,7 @@ export function useBasurales() {
     if (ops.length === 0) return
     for (const op of ops) {
       if (op.tipo === "insert") {
-        const { data, error: err } = await insforge.database
+        const { data, error: err } = await supabase
           .from(TABLA)
           .insert([op.campos])
           .select()
@@ -41,11 +37,11 @@ export function useBasurales() {
         )
         await removeOp(op.id)
       } else if (op.tipo === "delete") {
-        const { error: err } = await insforge.database.from(TABLA).delete().eq("id", op.registroId)
+        const { error: err } = await supabase.from(TABLA).delete().eq("id", op.registroId)
         if (err) continue
         await removeOp(op.id)
       } else {
-        const { error: err } = await insforge.database.from(TABLA).update(op.campos).eq("id", op.registroId)
+        const { error: err } = await supabase.from(TABLA).update(op.campos).eq("id", op.registroId)
         if (err) continue
         await removeOp(op.id)
       }
@@ -55,7 +51,7 @@ export function useBasurales() {
 
   const load = useCallback(async () => {
     setLoading(true)
-    const { data, error: err } = await insforge.database.from(TABLA).select("*").order("created_at", { ascending: false })
+    const { data, error: err } = await supabase.from(TABLA).select("*").order("created_at", { ascending: false })
     if (err) setError(err.message)
     else if (data) setBasurales(ordenarPorRecienteBasural(data as BasuralDB[]))
     setLoading(false)
@@ -73,34 +69,31 @@ export function useBasurales() {
     window.addEventListener("online", onOnline)
     window.addEventListener("offline", onOffline)
 
-    const onCambio = (msg: SocketMessage) => {
-      const nuevo = msg as unknown as BasuralDB | null
-      if (!nuevo?.id) return
-      setBasurales((prev) => {
-        const existe = prev.some((b) => b.id === nuevo.id)
-        if (existe) return prev.map((b) => (b.id === nuevo.id ? (nuevo as Basural) : b))
-        return ordenarPorRecienteBasural([nuevo as Basural, ...prev.filter((b) => b.id !== nuevo.id)])
+    const channel = supabase
+      .channel("basurales-changes")
+      .on("postgres_changes", { event: "*", schema: "public", table: "basurales" }, (payload) => {
+        if (payload.eventType === "DELETE") {
+          const viejo = payload.old as Partial<BasuralDB>
+          if (!viejo?.id) return
+          setBasurales((prev) => prev.filter((b) => b.id !== viejo.id))
+          return
+        }
+        const nuevo = payload.new as BasuralDB
+        if (!nuevo?.id) return
+        setBasurales((prev) => {
+          const existe = prev.some((b) => b.id === nuevo.id)
+          if (existe) return prev.map((b) => (b.id === nuevo.id ? (nuevo as Basural) : b))
+          return ordenarPorRecienteBasural([nuevo as Basural, ...prev.filter((b) => b.id !== nuevo.id)])
+        })
       })
-    }
-    const onBorrado = (msg: SocketMessage) => {
-      const viejo = msg as unknown as BasuralDB | null
-      if (!viejo?.id) return
-      setBasurales((prev) => prev.filter((b) => b.id !== viejo.id))
-    }
-
-    insforge.realtime.on(EVENTO_CAMBIO, onCambio)
-    insforge.realtime.on(EVENTO_BORRADO, onBorrado)
-    void insforge.realtime
-      .connect()
-      .then(() => insforge.realtime.subscribe(CANAL))
-      .catch((e) => console.error("Error realtime basurales:", e))
+      .subscribe((status) => {
+        if (status === "CHANNEL_ERROR") console.error("Error realtime basurales")
+      })
 
     return () => {
       window.removeEventListener("online", onOnline)
       window.removeEventListener("offline", onOffline)
-      insforge.realtime.off(EVENTO_CAMBIO, onCambio)
-      insforge.realtime.off(EVENTO_BORRADO, onBorrado)
-      insforge.realtime.unsubscribe(CANAL)
+      void supabase.removeChannel(channel)
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])

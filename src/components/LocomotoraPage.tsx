@@ -7,7 +7,7 @@ import { LocomotoraStats } from "./LocomotoraStats"
 import { SyncBadge } from "./SyncBadge"
 import type { useLocomotoras } from "../hooks/useLocomotoras"
 import { type EstadoLocomotora } from "../lib/typesLocomotoras"
-import { insforgeConfigurado } from "../lib/insforge"
+import { supabaseConfigurado } from "../lib/supabase"
 import { leyendaSemaforo } from "../lib/semaforo"
 import type { UmbralesSemaforo } from "../lib/semaforoConfig"
 
@@ -17,7 +17,7 @@ interface Props {
   datos: UseLocomotorasResult
   esEditor: boolean
   esGerencia: boolean
-  rol: "admin" | "editor" | "gerencia" | "editor_formaciones_locomotoras" | "editor_lavado" | null
+  rol: "admin" | "editor" | "gerencia" | "editor_formaciones_locomotoras" | "editor_lavado" | "editor_basurales" | "editor_zona_critica" | "editor_fachada_entorno" | null
   ahora: string
   onSalir: () => void
   umbrales: UmbralesSemaforo
@@ -60,7 +60,7 @@ export function LocomotoraPage({ datos, esEditor, esGerencia, rol, ahora, onSali
         </div>
 
         <div className="mt-3 flex gap-2 flex-wrap items-center">
-          {insforgeConfigurado && (
+          {supabaseConfigurado && (
             <SyncBadge online={online} pendientes={pendientes} onSync={() => void syncPending()} />
           )}
         </div>
@@ -104,8 +104,8 @@ export function LocomotoraPage({ datos, esEditor, esGerencia, rol, ahora, onSali
                   editor={esEditor}
                   umbrales={umbrales}
                   onCambio={(id, c) => void aplicarCambio(id, c)}
-                  onAgregarServicio={(locomotoraId, fecha, situacion, servicio) => void agregarServicio(locomotoraId, fecha, situacion, servicio)}
-                  onCambioServicio={(servicioId, locomotoraId, fecha, situacion, servicio) => void aplicarCambioServicio(servicioId, locomotoraId, fecha, situacion, servicio)}
+                  onAgregarServicio={(locomotoraId, fecha, situacion, servicio, dotacion_personal) => void agregarServicio(locomotoraId, fecha, situacion, servicio, dotacion_personal)}
+                  onCambioServicio={(servicioId, locomotoraId, fecha, situacion, servicio, dotacion_personal) => void aplicarCambioServicio(servicioId, locomotoraId, fecha, situacion, servicio, dotacion_personal)}
                   onEliminarServicio={(servicioId, locomotoraId) => void eliminarServicio(servicioId, locomotoraId)}
                 />
               ))}

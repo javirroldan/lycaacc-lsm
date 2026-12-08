@@ -37,10 +37,10 @@ export default defineConfig({
         navigateFallback: '/index.html',
         runtimeCaching: [
           {
-            urlPattern: ({ url }) => url.hostname.endsWith('insforge.app'),
+            urlPattern: ({ url }) => url.hostname.endsWith('supabase.co'),
             handler: 'NetworkFirst',
             options: {
-              cacheName: 'insforge-cache',
+              cacheName: 'supabase-cache',
               networkTimeoutSeconds: 8,
               expiration: { maxEntries: 256, maxAgeSeconds: 60 * 60 },
               cacheableResponse: { statuses: [0, 200] },

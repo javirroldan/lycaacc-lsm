@@ -2,7 +2,9 @@ import { useState } from "react"
 import { CalendarDays, Check, ChevronDown, ChevronUp, Pencil, Plus, Save, Trash2 } from "lucide-react"
 import { ConfirmModal } from "./ConfirmModal"
 import { DateSelect } from "./DateSelect"
+import { DropdownSelect } from "./DropdownSelect"
 import { SituacionSelect } from "./SituacionSelect"
+import { OPCIONES_DOTACION } from "../lib/dotacion"
 import { fmtDMY, fmtFechaLavado } from "../lib/dates"
 import { colorDias } from "../lib/semaforo"
 import type { UmbralesSemaforo } from "../lib/semaforoConfig"
@@ -38,8 +40,8 @@ interface Props {
   editor: boolean
   umbrales: UmbralesSemaforo
   onCambio: (id: number, campos: { ultima?: string | null; servicio?: ServicioLocomotora; estado?: EstadoLocomotora; descripcion?: string | null }) => void
-  onAgregarServicio: (locomotoraId: number, fecha: string, situacion: SituacionLocomotora, servicio: TipoServicioLocomotora) => void
-  onCambioServicio: (servicioId: number, locomotoraId: number, fecha: string, situacion: SituacionLocomotora, servicio: TipoServicioLocomotora) => void
+  onAgregarServicio: (locomotoraId: number, fecha: string, situacion: SituacionLocomotora, servicio: TipoServicioLocomotora, dotacion_personal: number | null) => void
+  onCambioServicio: (servicioId: number, locomotoraId: number, fecha: string, situacion: SituacionLocomotora, servicio: TipoServicioLocomotora, dotacion_personal: number | null) => void
   onEliminarServicio: (servicioId: number, locomotoraId: number) => void
 }
 
@@ -48,16 +50,18 @@ export function LocomotoraCard({ locomotora: l, editor, umbrales, onCambio, onAg
   const [abierto, setAbierto] = useState(false)
   const [modoEdicion, setModoEdicion] = useState(false)
   const [editandoServicioId, setEditandoServicioId] = useState<number | null>(null)
-  const [borradorServicio, setBorradorServicio] = useState<{ fecha: string; situacion: EstadoLocomotora; servicio: TipoServicioLocomotora }>({
+  const [borradorServicio, setBorradorServicio] = useState<{ fecha: string; situacion: EstadoLocomotora; servicio: TipoServicioLocomotora; dotacion_personal: number | null }>({
     fecha: "",
     situacion: "en-servicio",
     servicio: "local",
+    dotacion_personal: null,
   })
   const [descBorrador, setDescBorrador] = useState(l.descripcion ?? "")
   const [agregando, setAgregando] = useState(false)
   const [nuevaFecha, setNuevaFecha] = useState("")
   const [nuevaSituacion, setNuevaSituacion] = useState<EstadoLocomotora>(l.estado)
   const [nuevoServicio, setNuevoServicio] = useState<TipoServicioLocomotora>(l.servicio)
+  const [nuevaDotacion, setNuevaDotacion] = useState<number | null>(null)
   const [aEliminarServicio, setAEliminarServicio] = useState<ServicioLocomotoraHistorial | null>(null)
 
   const entrarEdicion = () => {
@@ -73,7 +77,7 @@ export function LocomotoraCard({ locomotora: l, editor, umbrales, onCambio, onAg
   }
 
   const entrarEdicionServicio = (s: ServicioLocomotoraHistorial) => {
-    setBorradorServicio({ fecha: s.fecha, situacion: s.situacion as EstadoLocomotora, servicio: s.servicio })
+    setBorradorServicio({ fecha: s.fecha, situacion: s.situacion as EstadoLocomotora, servicio: s.servicio, dotacion_personal: s.dotacion_personal ?? null })
     setEditandoServicioId(s.id)
   }
 
@@ -85,16 +89,18 @@ export function LocomotoraCard({ locomotora: l, editor, umbrales, onCambio, onAg
         borradorServicio.fecha,
         borradorServicio.situacion as SituacionLocomotora,
         borradorServicio.servicio,
+        borradorServicio.dotacion_personal,
       )
     }
     setEditandoServicioId(null)
   }
 
   const guardarNuevo = () => {
-    if (nuevaFecha) onAgregarServicio(l.id, nuevaFecha, nuevaSituacion as SituacionLocomotora, nuevoServicio)
+    if (nuevaFecha) onAgregarServicio(l.id, nuevaFecha, nuevaSituacion as SituacionLocomotora, nuevoServicio, nuevaDotacion)
     setNuevaFecha("")
     setNuevaSituacion(l.estado)
     setNuevoServicio(l.servicio)
+    setNuevaDotacion(null)
     setAgregando(false)
   }
 
@@ -185,6 +191,17 @@ export function LocomotoraCard({ locomotora: l, editor, umbrales, onCambio, onAg
                           className="flex-1"
                         />
                       </div>
+                      <div className="flex items-center justify-between gap-3">
+                        <span className="text-xs text-slate-500 w-24 shrink-0">Dotación de personal</span>
+                        <DropdownSelect
+                          value={borradorServicio.dotacion_personal}
+                          options={OPCIONES_DOTACION}
+                          onChange={(v) => setBorradorServicio((b) => ({ ...b, dotacion_personal: v }))}
+                          placeholder="—"
+                          tema="verde"
+                          className="flex-1"
+                        />
+                      </div>
                       <div className="flex flex-col gap-1.5">
                         <span className="text-xs text-slate-500">Situación al ingresar</span>
                         <SituacionSelect
@@ -226,11 +243,14 @@ export function LocomotoraCard({ locomotora: l, editor, umbrales, onCambio, onAg
                     </div>
                   ) : (
                     <div className="flex items-center justify-between gap-3">
-                      <div className="flex items-center gap-2">
-                        <span className="w-2 h-2 rounded-full bg-green-600" />
-                        <span className="text-sm font-medium text-slate-700">
-                          Lavado {fmtFechaLavado(s.fecha) || "—"}
-                        </span>
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2">
+                          <span className="w-2 h-2 rounded-full bg-green-600 shrink-0" />
+                          <span className="text-sm font-medium text-slate-700">
+                            Lavado {fmtFechaLavado(s.fecha) || "—"}
+                          </span>
+                        </div>
+                        <p className="text-xs text-slate-500 mt-0.5 ml-4">Dotación de personal: {s.dotacion_personal ?? "—"}</p>
                       </div>
                       {modoEdicion && editor ? (
                         <div className="flex gap-2">
@@ -314,6 +334,7 @@ export function LocomotoraCard({ locomotora: l, editor, umbrales, onCambio, onAg
                   setNuevaFecha("")
                   setNuevaSituacion(l.estado)
                   setNuevoServicio(l.servicio)
+                  setNuevaDotacion(null)
                   setAgregando(true)
                 }}
                 className="inline-flex items-center gap-1.5 flex-1 justify-center px-3 py-2 rounded-lg bg-green-600 text-white text-sm font-semibold hover:bg-green-700 transition cursor-pointer"
@@ -333,6 +354,17 @@ export function LocomotoraCard({ locomotora: l, editor, umbrales, onCambio, onAg
                 <DateSelect
                   value={nuevaFecha || null}
                   onChange={(v) => setNuevaFecha(v ?? "")}
+                  tema="verde"
+                  className="flex-1"
+                />
+              </div>
+              <div className="flex items-center justify-between gap-3">
+                <span className="text-xs text-slate-500 w-24 shrink-0">Dotación de personal</span>
+                <DropdownSelect
+                  value={nuevaDotacion}
+                  options={OPCIONES_DOTACION}
+                  onChange={setNuevaDotacion}
+                  placeholder="—"
                   tema="verde"
                   className="flex-1"
                 />
@@ -360,6 +392,7 @@ export function LocomotoraCard({ locomotora: l, editor, umbrales, onCambio, onAg
                   onClick={(e) => {
                     e.stopPropagation()
                     setNuevaFecha("")
+                    setNuevaDotacion(null)
                     setAgregando(false)
                   }}
                   className="inline-flex items-center justify-center flex-1 px-3 py-2 rounded-lg bg-white border border-slate-300 text-slate-700 text-sm font-semibold hover:bg-slate-50 transition cursor-pointer"

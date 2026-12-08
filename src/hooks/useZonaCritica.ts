@@ -1,14 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from "react"
-import type { SocketMessage } from "@insforge/sdk"
-import { insforge } from "../lib/insforge"
+import { supabase } from "../lib/supabase"
 import type { CamposEditablesZonaCritica, NuevaZonaCritica, ZonaCritica, ZonaCriticaDB } from "../lib/typesZonaCritica"
 import { ordenarPorRecienteZonaCritica } from "../lib/typesZonaCritica"
 import { addOp, getOps, removeOp } from "../lib/offline"
 
 const TABLA = "zona_critica"
-const CANAL = "zona_critica"
-const EVENTO_CAMBIO = "zona_critica:changed"
-const EVENTO_BORRADO = "zona_critica:deleted"
 
 export function useZonaCritica() {
   const [registros, setRegistros] = useState<ZonaCritica[]>([])
@@ -29,7 +25,7 @@ export function useZonaCritica() {
     if (ops.length === 0) return
     for (const op of ops) {
       if (op.tipo === "insert") {
-        const { data, error: err } = await insforge.database.from(TABLA).insert([op.campos]).select().single()
+        const { data, error: err } = await supabase.from(TABLA).insert([op.campos]).select().single()
         if (err) continue
         const real = data as ZonaCriticaDB
         setRegistros((prev) =>
@@ -37,11 +33,11 @@ export function useZonaCritica() {
         )
         await removeOp(op.id)
       } else if (op.tipo === "delete") {
-        const { error: err } = await insforge.database.from(TABLA).delete().eq("id", op.registroId)
+        const { error: err } = await supabase.from(TABLA).delete().eq("id", op.registroId)
         if (err) continue
         await removeOp(op.id)
       } else {
-        const { error: err } = await insforge.database.from(TABLA).update(op.campos).eq("id", op.registroId)
+        const { error: err } = await supabase.from(TABLA).update(op.campos).eq("id", op.registroId)
         if (err) continue
         await removeOp(op.id)
       }
@@ -51,7 +47,7 @@ export function useZonaCritica() {
 
   const load = useCallback(async () => {
     setLoading(true)
-    const { data, error: err } = await insforge.database.from(TABLA).select("*").order("created_at", { ascending: false })
+    const { data, error: err } = await supabase.from(TABLA).select("*").order("created_at", { ascending: false })
     if (err) setError(err.message)
     else if (data) setRegistros(ordenarPorRecienteZonaCritica(data as ZonaCriticaDB[]))
     setLoading(false)
@@ -69,34 +65,31 @@ export function useZonaCritica() {
     window.addEventListener("online", onOnline)
     window.addEventListener("offline", onOffline)
 
-    const onCambio = (msg: SocketMessage) => {
-      const nuevo = msg as unknown as ZonaCriticaDB | null
-      if (!nuevo?.id) return
-      setRegistros((prev) => {
-        const existe = prev.some((z) => z.id === nuevo.id)
-        if (existe) return prev.map((z) => (z.id === nuevo.id ? (nuevo as ZonaCritica) : z))
-        return ordenarPorRecienteZonaCritica([nuevo as ZonaCritica, ...prev.filter((z) => z.id !== nuevo.id)])
+    const channel = supabase
+      .channel("zona-critica-changes")
+      .on("postgres_changes", { event: "*", schema: "public", table: "zona_critica" }, (payload) => {
+        if (payload.eventType === "DELETE") {
+          const viejo = payload.old as Partial<ZonaCriticaDB>
+          if (!viejo?.id) return
+          setRegistros((prev) => prev.filter((z) => z.id !== viejo.id))
+          return
+        }
+        const nuevo = payload.new as ZonaCriticaDB
+        if (!nuevo?.id) return
+        setRegistros((prev) => {
+          const existe = prev.some((z) => z.id === nuevo.id)
+          if (existe) return prev.map((z) => (z.id === nuevo.id ? (nuevo as ZonaCritica) : z))
+          return ordenarPorRecienteZonaCritica([nuevo as ZonaCritica, ...prev.filter((z) => z.id !== nuevo.id)])
+        })
       })
-    }
-    const onBorrado = (msg: SocketMessage) => {
-      const viejo = msg as unknown as ZonaCriticaDB | null
-      if (!viejo?.id) return
-      setRegistros((prev) => prev.filter((z) => z.id !== viejo.id))
-    }
-
-    insforge.realtime.on(EVENTO_CAMBIO, onCambio)
-    insforge.realtime.on(EVENTO_BORRADO, onBorrado)
-    void insforge.realtime
-      .connect()
-      .then(() => insforge.realtime.subscribe(CANAL))
-      .catch((e) => console.error("Error realtime zona_critica:", e))
+      .subscribe((status) => {
+        if (status === "CHANNEL_ERROR") console.error("Error realtime zona critica")
+      })
 
     return () => {
       window.removeEventListener("online", onOnline)
       window.removeEventListener("offline", onOffline)
-      insforge.realtime.off(EVENTO_CAMBIO, onCambio)
-      insforge.realtime.off(EVENTO_BORRADO, onBorrado)
-      insforge.realtime.unsubscribe(CANAL)
+      void supabase.removeChannel(channel)
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])

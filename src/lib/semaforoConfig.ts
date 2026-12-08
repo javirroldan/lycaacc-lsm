@@ -1,4 +1,4 @@
-import { insforge, insforgeConfigurado } from "./insforge"
+import { supabase, supabaseConfigurado } from "./supabase"
 
 export interface UmbralesSemaforo {
   verde: number
@@ -43,12 +43,12 @@ export function setSemaforosConfig(cfg: SemaforosConfig): void {
 }
 
 export async function cargarSemaforosConfig(): Promise<SemaforosConfig> {
-  if (!insforgeConfigurado) {
+  if (!supabaseConfigurado) {
     configActual = structuredClone(SEMAFOROS_DEFAULT)
     return configActual
   }
   try {
-    const { data, error } = await insforge.database.rpc("obtener_semaforos")
+    const { data, error } = await supabase.rpc("obtener_semaforos")
     if (error || !data || typeof data !== "object") {
       configActual = structuredClone(SEMAFOROS_DEFAULT)
       return configActual
@@ -62,9 +62,9 @@ export async function cargarSemaforosConfig(): Promise<SemaforosConfig> {
 }
 
 export async function guardarSemaforosConfig(cfg: SemaforosConfig): Promise<{ ok: boolean; error?: string; config?: SemaforosConfig }> {
-  if (!insforgeConfigurado) return { ok: false, error: "Backend no configurado" }
+  if (!supabaseConfigurado) return { ok: false, error: "Backend no configurado" }
   try {
-    const { data, error } = await insforge.database.rpc("guardar_semaforos", {
+    const { data, error } = await supabase.rpc("guardar_semaforos", {
       p_formaciones_verde: cfg.formaciones.verde,
       p_formaciones_amarillo: cfg.formaciones.amarillo,
       p_locomotoras_verde: cfg.locomotoras.verde,

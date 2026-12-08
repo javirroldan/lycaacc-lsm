@@ -9,7 +9,7 @@ import { DateSelect } from "./DateSelect"
 import type { useBasurales } from "../hooks/useBasurales"
 import { basuralVacio, EVAL_ITEMS, EVALUACION_OPCIONES, type Basural, type NuevoBasural } from "../lib/typesBasurales"
 import { fechaHoy } from "../lib/dates"
-import { insforgeConfigurado } from "../lib/insforge"
+import { supabaseConfigurado } from "../lib/supabase"
 
 export type UseBasuralesResult = ReturnType<typeof useBasurales>
 
@@ -17,7 +17,7 @@ interface Props {
   datos: UseBasuralesResult
   esEditor: boolean
   esGerencia: boolean
-  rol: "admin" | "editor" | "gerencia" | "editor_formaciones_locomotoras" | "editor_lavado" | null
+  rol: "admin" | "editor" | "gerencia" | "editor_formaciones_locomotoras" | "editor_lavado" | "editor_basurales" | "editor_zona_critica" | "editor_fachada_entorno" | null
   ahora: string
   onSalir: () => void
 }
@@ -77,7 +77,7 @@ export function BasuralesPage({ datos, esEditor, esGerencia, rol, ahora, onSalir
         </div>
         <div className="flex items-center gap-2 mt-3 flex-wrap min-h-[26px]"></div>
         <div className="mt-3 flex gap-2 flex-wrap items-center">
-          {insforgeConfigurado && <SyncBadge online={online} pendientes={pendientes} onSync={() => void syncPending()} />}
+          {supabaseConfigurado && <SyncBadge online={online} pendientes={pendientes} onSync={() => void syncPending()} />}
         </div>
         <div className="mt-3 flex gap-2 flex-wrap items-center justify-between">
           <div className="flex gap-2 flex-wrap">
@@ -109,10 +109,25 @@ export function BasuralesPage({ datos, esEditor, esGerencia, rol, ahora, onSalir
 
             <Input label="Orden de servicio" value={form.orden_servicio ?? ""} onChange={(v) => set("orden_servicio", v)} />
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <label className="block">
-                <span className="text-xs text-slate-500">Fecha</span>
-                <div className="mt-1"><DateSelect tema="teal" value={form.fecha} onChange={(v) => set("fecha", v)} className="w-full" /></div>
-              </label>
+              <div className="space-y-3">
+                <label className="block">
+                  <span className="text-xs text-slate-500">Fecha</span>
+                  <div className="mt-1"><DateSelect tema="teal" value={form.fecha} onChange={(v) => set("fecha", v)} className="w-full" /></div>
+                </label>
+                <label className="block">
+                  <span className="text-xs text-slate-500">Dotación de personal</span>
+                  <select
+                    value={form.dotacion_personal ?? ""}
+                    onChange={(e) => set("dotacion_personal", e.target.value ? Number(e.target.value) : null)}
+                    className={selectCls}
+                  >
+                    <option value="">—</option>
+                    {Array.from({ length: 99 }, (_, i) => i + 1).map((n) => (
+                      <option key={n} value={n}>{n}</option>
+                    ))}
+                  </select>
+                </label>
+              </div>
               <Input label="Proveedor" value={form.proveedor ?? ""} onChange={(v) => set("proveedor", v)} />
               <Input label="OC" value={form.oc ?? ""} onChange={(v) => set("oc", v)} />
               <Input label="Domicilio de intervenciones" value={form.domicilio ?? ""} onChange={(v) => set("domicilio", v)} />

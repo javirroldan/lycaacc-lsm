@@ -21,12 +21,9 @@ import { AdminPage } from "./components/AdminPage"
 
 type Pagina = "formaciones" | "lavado" | "locomotoras" | "basurales" | "zona_critica" | "fachada_entorno" | "admin"
 
-// Basurales, Zona crítica y Fachada entorno quedan ocultas para todos
-// (ni admin ve menú ni páginas) hasta que estén 100% listas.
-// Para habilitarlas cuando estén listas: restaurar la lectura de env:
-//   const SECCIONES_NUEVAS_ACTIVAS = import.meta.env.VITE_SECCIONES_NUEVAS === "true"
-// y configurar VITE_SECCIONES_NUEVAS=true en el deploy (Vercel).
-const SECCIONES_NUEVAS_ACTIVAS = false
+// Basurales, Zona crítica y Fachada entorno se muestran según el flag.
+// En producción mantener VITE_SECCIONES_NUEVAS=false hasta que estén listas.
+const SECCIONES_NUEVAS_ACTIVAS = import.meta.env.VITE_SECCIONES_NUEVAS === "true"
 
 export default function App() {
   const { usuario, rol, loading: authLoading, iniciarPorCodigo, signOut } = useAuth()
@@ -58,7 +55,9 @@ export default function App() {
   const puedeEditarFormaciones = esAdmin || rol === "editor_formaciones_locomotoras"
   const puedeEditarLocomotoras = esAdmin || rol === "editor_formaciones_locomotoras"
   const puedeEditarLavado = esAdmin || rol === "editor_lavado"
-  const puedeEditarOtras = esAdmin // basurales, zona crítica, fachada
+  const puedeEditarBasurales = esAdmin || rol === "editor_basurales"
+  const puedeEditarZonaCritica = esAdmin || rol === "editor_zona_critica"
+  const puedeEditarFachada = esAdmin || rol === "editor_fachada_entorno" 
 
   if (authLoading) {
     return <LoadingScreen titulo="Cargando…" detalle="Recuperando tu sesión" />
@@ -111,11 +110,11 @@ export default function App() {
         onSalir={salir}
       />
     ) : pagina === "basurales" ? (
-      <BasuralesPage datos={basurales} esEditor={puedeEditarOtras} esGerencia={esGerencia} rol={rol} ahora={ahora} onSalir={salir} />
+      <BasuralesPage datos={basurales} esEditor={puedeEditarBasurales} esGerencia={esGerencia} rol={rol} ahora={ahora} onSalir={salir} />
     ) : pagina === "fachada_entorno" ? (
-      <FachadaPage datos={fachadaEntorno} esEditor={puedeEditarOtras} esGerencia={esGerencia} rol={rol} ahora={ahora} onSalir={salir} />
+      <FachadaPage datos={fachadaEntorno} esEditor={puedeEditarFachada} esGerencia={esGerencia} rol={rol} ahora={ahora} onSalir={salir} />
     ) : (
-      <ZonaCriticaPage datos={zonaCritica} esEditor={puedeEditarOtras} esGerencia={esGerencia} rol={rol} ahora={ahora} onSalir={salir} />
+      <ZonaCriticaPage datos={zonaCritica} esEditor={puedeEditarZonaCritica} esGerencia={esGerencia} rol={rol} ahora={ahora} onSalir={salir} />
     )
 
   return (

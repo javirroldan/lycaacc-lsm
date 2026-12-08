@@ -2,21 +2,21 @@
 
 Webapp móvil (PWA) para la planificación y control de servicios de lavado de formaciones y de locomotoras. React + Vite + Tailwind, backend en **InsForge** (PostgreSQL + Auth + Realtime), desplegado en InsForge Sites / Vercel. Proyecto paralelo del repo original `aacc-lsm` (trenes-app).
 
-> **Estado (actualizado):** las secciones **Basurales**, **Zona crítica** y **Fachada entorno** (pantallas, formularios/historial, migraciones `20260923120000–20260923120400`, informes PDF) están **commiteadas/pusheadas** pero quedan **ocultas para todos** en producción hasta `VITE_SECCIONES_NUEVAS=true`. En local se muestran con `VITE_SECCIONES_NUEVAS=true` en `.env.local`.
+> **Estado (actualizado):** las secciones **Basurales**, **Zona crítica** y **Fachada entorno** (pantallas, formularios/historial, migraciones `20260923120000–20260923120400`, informes PDF) están implementadas y **commiteadas/pusheadas**, pero **permanecen ocultas para todos** (menú y rutas) hasta que estén listas. Actualmente la visibilidad está **forzada en `false` en código** (`src/App.tsx`, commit `140f725`) como resguardo; para habilitarlas más adelante hay que restaurar la lectura de `VITE_SECCIONES_NUEVAS` y configurar `VITE_SECCIONES_NUEVAS=true` en el deploy.
 >
-> Se implementaron y **commitearon/pushearon** (`66659b2`): **semáforos configurables por sección** (Formaciones/Locomotoras independientes, editables por admin), **sección Admin** (solo rol admin) con configuración de semáforos y **ABM/archivado** de formaciones y locomotoras (alta, renumerar/renombrar, archivar con doble confirmación conservando historial) y **Lavado con universo dinámico** de formaciones activas.
+> Se implementaron y **commitearon/pushearon** (`66659b2`): **semáforos configurables por sección** (Formaciones/Locomotoras independientes, editables por admin), **sección Admin** (solo rol admin) con configuración de semáforos y **ABM/archivado** de formaciones y locomotoras, y **Lavado con universo dinámico** de formaciones activas.
 >
-> **Cambio de accesos (pendiente de aplicar en backend/deploy):** se reemplazan los editores separados de Formaciones y Locomotoras por **(1)** un usuario que puede **editar y agregar en Formaciones y Locomotoras** y **(2)** un usuario que puede **editar y agregar solo en Lavado**. Incluye la migración `20260925120000_permisos_formaciones_locomotoras_y_lavado.sql`, actualización de `setup:cuentas`, tipos/envs del front y políticas RLS (incluido `lavados`). Para activarlo: aplicar la migración, ejecutar `npm run setup:cuentas`, configurar las nuevas `VITE_*` en el build/deploy y redeployar (PWA puede requerir recarga/reinstalación).
+> **Cambio de accesos (aplicado):** se reemplazaron los editores separados de Formaciones y Locomotoras por **(1)** un usuario que puede **editar y agregar en Formaciones y Locomotoras** (`editor_formaciones_locomotoras`, código `738264`) y **(2)** un usuario que puede **editar y agregar solo en Lavado** (`editor_lavado`, código `419573`). Incluye migración `20260925120000_permisos_formaciones_locomotoras_y_lavado.sql`, `setup:cuentas`, tipos/envs del front y políticas RLS (incluido `lavados`). Implementado y pusheado (`0a7254e`, fix de visibilidad `140f725`); la migración y `npm run setup:cuentas` fueron ejecutados sobre el proyecto InsForge vinculado, y en Vercel se actualizaron las `VITE_*` (`VITE_FORMACIONES_LOCOMOTORAS_*`, `VITE_LAVADO_*`, removiendo las anteriores) con redeploy disparado. Si hay caché/PWA vieja, puede requerir recarga forzada/reinstalación.
 >
-> Quedan **solo en local sin commit/push** (por pedido expreso): buscador de Fachada, informe PDF de Fachada por estación individual (lista en el modal), ajustes locales de `README.md` previos y los archivos `Fachada entorno.pdf`, `basuras_zonacritica.pdf` y `estaciones`.
+> Quedan **solo en local sin commit/push** (por pedido expreso): buscador de Fachada, informe PDF de Fachada por estación individual (lista en el modal) y los archivos `Fachada entorno.pdf`, `basuras_zonacritica.pdf` y `estaciones`. También hay cambios locales sin stage en `src/components/DateRangeModal.tsx` y `src/components/InformeButton.tsx` asociados a esa funcionalidad de informe por estación.
 
-Secciones navegables desde el **menú flotante** inferior (orden base: **Formaciones · Locomotoras · Lavado · Basurales · Z. crítica · Fachada**; el ítem **Admin** se agrega al final solo para el rol `admin`). Basurales, Z. crítica y Fachada solo se muestran si `VITE_SECCIONES_NUEVAS=true`; en producción queda `false` y se ven solo las activas:
+Secciones navegables desde el **menú flotante** inferior (orden base: **Formaciones · Locomotoras · Lavado · Basurales · Z. crítica · Fachada**; el ítem **Admin** se agrega al final solo para el rol `admin`). **Basurales, Z. crítica y Fachada están actualmente ocultas para todos** (forzado en `src/App.tsx`); cuando estén listas se habilitarán restaurando el flag/env (`VITE_SECCIONES_NUEVAS=true`):
 - **Formaciones**: planificación y control de servicios de lavado de formaciones.
 - **Locomotoras**: días sin lavado de las locomotoras, con su propio semáforo por criticidad.
 - **Lavado**: lavado automático por formación: tarjetas que acumulan **N lavados** (fecha, horarios, pasadas y resultado). El universo de formaciones es dinámico y se basa en las **formaciones activas**.
-- **Basurales** *(oculta por flag)*: carga de datos por formulario (**orden de servicio** primero, fecha, proveedor, OC, domicilio, supervisor, horarios, suspensión por mal tiempo, insumos, residuos retirados y evaluación diaria) con **historial** de registros.
-- **Zona crítica** *(oculta por flag)*: carga de datos por formulario (**orden de servicio** primero, fecha, proveedor, OC, sector de intervenciones, supervisor, horarios, suspensión por mal tiempo, insumos, datos por **4 sectores/tramos** y evaluación diaria) con **historial**.
-- **Fachada entorno** *(oculta por flag)*: **22 tarjetas fijas por estación** que acumulan historial de cargas (fecha, proveedor, OC, sector, supervisor, horarios, suspensión por mal tiempo, insumos, 11 ítems de fachada y evaluación diaria).
+- **Basurales** *(oculta por flag)*: carga de datos por formulario (**orden de servicio** primero, fecha, dotación de personal, proveedor, OC, domicilio, supervisor, horarios, suspensión por mal tiempo, insumos, residuos retirados y evaluación diaria) con **historial** de registros.
+- **Zona crítica** *(oculta por flag)*: carga de datos por formulario (**orden de servicio** primero, fecha, dotación de personal, proveedor, OC, sector de intervenciones, supervisor, horarios, suspensión por mal tiempo, insumos, datos por **4 sectores/tramos** y evaluación diaria) con **historial**.
+- **Fachada entorno** *(oculta por flag)*: **22 tarjetas fijas por estación** que acumulan historial de cargas (fecha, dotación de personal, proveedor, OC, sector, supervisor, horarios, suspensión por mal tiempo, insumos, 11 ítems de fachada y evaluación diaria).
 - **Admin** *(solo admin)*: configuración de rangos de semáforo y gestión (alta, renumerar/renombrar y archivado) de formaciones y locomotoras activas.
 
 ### Accesos y permisos (login por código de 6 dígitos)
@@ -80,11 +80,11 @@ Variables de entorno:
 1. Subí el repo a GitHub.
 2. En [vercel.com](https://vercel.com) → **Add New → Project**, importá el repo.
 3. Framework preset: **Vite**. Build: `npm run build`. Output: `dist`.
-4. En **Environment Variables** agregá las `VITE_*` necesarias (`URL`, `ANON_KEY`, cuentas ocultas que vayas a usar, `VITE_SECCIONES_NUEVAS=false`) y hacé **Deploy/Redoploy**.
+4. En **Environment Variables** agregá las `VITE_*` necesarias (`URL`, `ANON_KEY`, cuentas ocultas que vayas a usar —incluidas `VITE_FORMACIONES_LOCOMOTORAS_*` y `VITE_LAVADO_*`— y, cuando corresponda, `VITE_SECCIONES_NUEVAS`) y hacé **Deploy/Redoploy**. Basurales/Zona crítica/Fachada hoy siguen ocultas además por código hasta que se rehabilite el flag.
 
 ## Funcionalidades
 
-- **Navegación:** menú flotante inferior con secciones por color (azul Formaciones, verde Locomotoras, naranja Lavado, teal Basurales, rose Z. crítica, violeta Fachada) y **Admin** (slate) solo para `admin`. Basurales/Zona crítica/Fachada se muestran solo con `VITE_SECCIONES_NUEVAS=true`. En móvil es desplazable horizontalmente (ítems centrados cuando hay pocos).
+- **Navegación:** menú flotante inferior con secciones por color (azul Formaciones, verde Locomotoras, naranja Lavado, teal Basurales, rose Z. crítica, violeta Fachada) y **Admin** (slate) solo para `admin`. **Basurales/Zona crítica/Fachada están ocultas para todos** por ahora (forzado en código; previsto habilitarlas con `VITE_SECCIONES_NUEVAS=true` cuando estén listas). En móvil es desplazable horizontalmente (ítems centrados cuando hay pocos).
 - **Login por código de 6 dígitos:** valida contra `public.validar_codigo_acceso` y autentica con la cuenta oculta correspondiente. Error *“Código correcto, pero falta VITE_*_PASSWORD”* indica que falta la env en el build.
 - **Roles/permisos:**
   - `admin`: edita/agrega en secciones operativas, ve **Admin**, genera **Informe PDF**.
@@ -140,6 +140,7 @@ migrations/
   20260924121000_archivado_abm_formaciones_locomotoras.sql
   20260924123000_editores_por_seccion.sql
   20260925120000_permisos_formaciones_locomotoras_y_lavado.sql
+  20260926120000_dotacion_personal.sql
 scripts/
   setup-admin.mjs, setup-cuentas.mjs, sync-backup.mjs
 ```
@@ -156,21 +157,22 @@ scripts/
 
 - `public.formaciones`: `id`, `formacion` (único), `anteultima`, `ultima`, `estado`, `descripcion`, `updated_at`, `archivada`, `archivada_en`. `dias/sem` se calculan en cliente.
 - `public.locomotoras`: `id`, `locomotora` (único), `servicio`, `ultima`, `estado`, `descripcion`, `updated_at`, `archivada`, `archivada_en`.
-- `public.servicios_formaciones` / `public.servicios_locomotoras`: historial por entidad (fecha, situación y, en locomotoras, servicio) con Realtime y RLS por sección.
+- `public.servicios_formaciones` / `public.servicios_locomotoras`: historial por entidad (fecha, dotación de personal, situación y, en locomotoras, servicio) con Realtime y RLS por sección.
 - `public.lavados`: registros de lavado por `formacion` (número), fecha/horas/pasadas/ok/created_at; orden por fecha de lavado.
 - `public.configuracion`: claves/valores (códigos hasheados, umbrales de semáforo, etc.); lectura pública acotada para semáforos, escritura controlada.
 - `public.roles`: `user_id -> rol` (`admin`, `editor`, `gerencia`, `editor_formaciones_locomotoras`, `editor_lavado`). Escritura administrativa efectiva: `admin` (`es_admin()`); edición operativa delegada por helpers de sección.
 - `public.historial` / `public.historial_locomotoras`: auditoría de cambios.
-- Tablas de secciones nuevas (`basurales`, `zona_critica`, `fachada_entorno`) según migraciones aplicadas/flag.
+- Tablas de secciones nuevas (`basurales`, `zona_critica`, `fachada_entorno`) según migraciones aplicadas/flag; incluyen `dotacion_personal` (1-99, nullable) vía `20260926120000_dotacion_personal.sql`.
 
 RPCs/funciones relevantes (según migraciones): `validar_codigo_acceso`, `obtener_semaforos`, `guardar_semaforos`, `admin_crear/renumerar/archivar_formacion`, `admin_crear/renombrar/archivar_locomotora`, `puede_editar_formaciones`, `puede_editar_locomotoras`, `puede_editar_lavados`.
 
 ## Notas y pendientes
 
-- **Secciones nuevas ocultas en prod:** Basurales/Zona crítica/Fachada requieren `VITE_SECCIONES_NUEVAS=true` para mostrarse. Cambios locales no commiteados: buscador de Fachada, informe PDF de Fachada por estación individual (lista en modal) y archivos `Fachada entorno.pdf`, `basuras_zonacritica.pdf`, `estaciones`.
-- **Usuarios editores por sección (nuevo modelo):** dos cuentas ocultas fijas — **Formaciones y Locomotoras** (código inicial `738264`, rol `editor_formaciones_locomotoras`) y **Lavado** (código inicial `419573`, rol `editor_lavado`). Reemplazan a los accesos separados anteriores. Requieren aplicar `20260925120000_permisos_formaciones_locomotoras_y_lavado.sql`, ejecutar `npm run setup:cuentas`, configurar `VITE_FORMACIONES_LOCOMOTORAS_*` y `VITE_LAVADO_*` en build/deploy y redeployar.
+- **Secciones nuevas ocultas:** Basurales/Zona crítica/Fachada permanecen ocultas para todos hasta estar listas. Actualmente está **forzado en `src/App.tsx`** (`SECCIONES_NUEVAS_ACTIVAS = false`, `140f725`); para habilitarlas hay que restaurar la lectura de `VITE_SECCIONES_NUEVAS` y configurar `VITE_SECCIONES_NUEVAS=true` en el deploy. Cambios locales no commiteados: buscador de Fachada, informe PDF de Fachada por estación individual (lista en el modal) y archivos `Fachada entorno.pdf`, `basuras_zonacritica.pdf`, `estaciones` (además de cambios sin stage en `DateRangeModal.tsx`/`InformeButton.tsx` relacionados).
+- **Usuarios editores por sección (nuevo modelo, aplicado):** dos cuentas ocultas fijas — **Formaciones y Locomotoras** (código inicial `738264`, rol `editor_formaciones_locomotoras`) y **Lavado** (código inicial `419573`, rol `editor_lavado`). Reemplazan a los accesos separados anteriores. Migración `20260925120000_permisos_formaciones_locomotoras_y_lavado.sql` aplicada y `setup:cuentas` ejecutado en el proyecto InsForge vinculado; en Vercel se configuraron `VITE_FORMACIONES_LOCOMOTORAS_*` y `VITE_LAVADO_*` (removidas las `VITE_FORMACIONES_*`/`VITE_LOCOMOTORAS_*` previas) con redeploy.
 - **Caché/PWA:** tras cambios en env embebidas o builds, puede hacer falta recarga forzada o reinstalar la PWA para ver el bundle nuevo.
 - **Archivado:** conserva historial/datos; las entidades archivadas no aparecen en vistas operativas ni en el universo de Lavado. (Restauración desde UI no implementada; posible vía RPC/BD si se requiere).
 - **Lavado dinámico:** depende de las formaciones activas; renumeraciones se propagan a `lavados`.
+- **Dotación de personal (nuevo):** se agregó el campo `dotacion_personal` (1-99) en Formaciones, Locomotoras, Basurales, Zona crítica y Fachada entorno (debajo de la fecha). Queda pendiente aplicar la migración `20260926120000_dotacion_personal.sql` en la base.
 - **Migraciones:** si `db migrations up --all` no procesa algún archivo por validación de nombre en el CLI, aplicar los SQL pendientes con `db import`.
 - `dias`/semáforo se recalculan en carga/eventos/ediciones/cambio de config; no hay reloj de actualización automática al pasar la medianoche.

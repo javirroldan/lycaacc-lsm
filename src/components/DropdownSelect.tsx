@@ -7,6 +7,26 @@ export interface DropdownOption {
   label: string
 }
 
+type Tema = "naranja" | "azul" | "verde" | "teal" | "rose" | "violeta"
+
+const FOCUS: Record<Tema, string> = {
+  naranja: "focus:border-orange-500 focus:ring-2 focus:ring-orange-200",
+  azul: "focus:border-brand focus:ring-2 focus:ring-brand-mid",
+  verde: "focus:border-green-600 focus:ring-2 focus:ring-green-300",
+  teal: "focus:border-teal-500 focus:ring-2 focus:ring-teal-200",
+  rose: "focus:border-rose-500 focus:ring-2 focus:ring-rose-200",
+  violeta: "focus:border-violet-500 focus:ring-2 focus:ring-violet-200",
+}
+
+const ACTIVO: Record<Tema, string> = {
+  naranja: "bg-orange-50 text-orange-700 font-semibold",
+  azul: "bg-orange-50 text-orange-700 font-semibold",
+  verde: "bg-green-50 text-green-700 font-semibold",
+  teal: "bg-teal-50 text-teal-700 font-semibold",
+  rose: "bg-rose-50 text-rose-700 font-semibold",
+  violeta: "bg-violet-50 text-violet-700 font-semibold",
+}
+
 interface Props {
   value: number | null
   options: DropdownOption[]
@@ -14,6 +34,7 @@ interface Props {
   placeholder?: string
   className?: string
   panelClassName?: string
+  tema?: Tema
 }
 
 const PANEL_H = 240
@@ -25,6 +46,7 @@ export function DropdownSelect({
   placeholder = "Seleccionar",
   className = "",
   panelClassName = "",
+  tema = "naranja",
 }: Props) {
   const [abierto, setAbierto] = useState(false)
   const btnRef = useRef<HTMLButtonElement>(null)
@@ -80,7 +102,7 @@ export function DropdownSelect({
         ref={btnRef}
         type="button"
         onClick={() => setAbierto((o) => !o)}
-        className={`flex items-center justify-between w-full px-2 py-1.5 rounded-lg border border-slate-200 text-sm bg-white text-slate-700 focus:border-orange-500 focus:ring-2 focus:ring-orange-200 outline-none cursor-pointer ${className}`}
+        className={`flex items-center justify-between w-full px-2 py-1.5 rounded-lg border border-slate-200 text-sm bg-white text-slate-700 outline-none cursor-pointer ${FOCUS[tema]} ${className}`}
       >
         <span className={seleccionado ? "text-slate-700" : "text-slate-400"}>{seleccionado?.label ?? placeholder}</span>
         <ChevronDown className={`w-4 h-4 text-slate-400 transition-transform ${abierto ? "rotate-180" : ""}`} />
@@ -103,7 +125,7 @@ export function DropdownSelect({
                     setAbierto(false)
                   }}
                   className={`block w-full text-left px-3 py-2 text-sm transition cursor-pointer ${
-                    o.value === value ? "bg-orange-50 text-orange-700 font-semibold" : "text-slate-700 hover:bg-slate-50"
+                    o.value === value ? ACTIVO[tema] : "text-slate-700 hover:bg-slate-50"
                   }`}
                 >
                   {o.label}

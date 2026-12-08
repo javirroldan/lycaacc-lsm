@@ -9,10 +9,10 @@ import { DateSelect } from "./DateSelect"
 import type { useZonaCritica } from "../hooks/useZonaCritica"
 import { EVAL_ITEMS, EVALUACION_OPCIONES, SECTORES_DEFAULT, zonaCriticaVacia, type NuevaZonaCritica, type SectorZona, type ZonaCritica } from "../lib/typesZonaCritica"
 import { fechaHoy } from "../lib/dates"
-import { insforgeConfigurado } from "../lib/insforge"
+import { supabaseConfigurado } from "../lib/supabase"
 
 export type UseZonaCriticaResult = ReturnType<typeof useZonaCritica>
-interface Props { datos: UseZonaCriticaResult; esEditor: boolean; esGerencia: boolean; rol: "admin" | "editor" | "gerencia" | "editor_formaciones_locomotoras" | "editor_lavado" | null; ahora: string; onSalir: () => void }
+interface Props { datos: UseZonaCriticaResult; esEditor: boolean; esGerencia: boolean; rol: "admin" | "editor" | "gerencia" | "editor_formaciones_locomotoras" | "editor_lavado" | "editor_basurales" | "editor_zona_critica" | "editor_fachada_entorno" | null; ahora: string; onSalir: () => void }
 
 const inputCls = "mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-rose-400"
 function Input({ label, value, onChange }: { label: string; value: string; onChange: (v: string) => void }) {
@@ -48,7 +48,7 @@ export function ZonaCriticaPage({ datos, esEditor, esGerencia, rol, ahora, onSal
           <button onClick={onSalir} className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-white/20 hover:bg-white/30 transition text-sm font-semibold cursor-pointer"><LogOut className="w-4 h-4" /> Salir</button>
         </div>
         <div className="flex items-center gap-2 mt-3 flex-wrap min-h-[26px]"></div>
-        <div className="mt-3 flex gap-2 flex-wrap items-center">{insforgeConfigurado && <SyncBadge online={online} pendientes={pendientes} onSync={() => void syncPending()} />}</div>
+        <div className="mt-3 flex gap-2 flex-wrap items-center">{supabaseConfigurado && <SyncBadge online={online} pendientes={pendientes} onSync={() => void syncPending()} />}</div>
         <div className="mt-3 flex gap-2 flex-wrap items-center justify-between">
           <div className="flex gap-2 flex-wrap">
             {esEditor && <InformeButton tipo="zona_critica" datos={registros} tema="rose" tituloModal="Informe de zona crítica" />}
@@ -68,7 +68,15 @@ export function ZonaCriticaPage({ datos, esEditor, esGerencia, rol, ahora, onSal
             <div className="flex items-center justify-between"><p className="text-sm font-bold text-slate-700">{editId ? "Editar registro" : "Nueva carga de zona crítica"}</p><button onClick={cerrarForm} className="hover:bg-slate-200 rounded-lg p-1.5 transition cursor-pointer text-slate-500"><X className="w-4 h-4" /></button></div>
             <Input label="Orden de servicio" value={form.orden_servicio ?? ""} onChange={(v) => set("orden_servicio", v)} />
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <label className="block"><span className="text-xs text-slate-500">Fecha</span><div className="mt-1"><DateSelect tema="rose" value={form.fecha} onChange={(v) => set("fecha", v)} className="w-full" /></div></label>
+              <div className="space-y-3">
+                <label className="block"><span className="text-xs text-slate-500">Fecha</span><div className="mt-1"><DateSelect tema="rose" value={form.fecha} onChange={(v) => set("fecha", v)} className="w-full" /></div></label>
+                <label className="block"><span className="text-xs text-slate-500">Dotación de personal</span>
+                  <select value={form.dotacion_personal ?? ""} onChange={(e) => set("dotacion_personal", e.target.value ? Number(e.target.value) : null)} className={inputCls}>
+                    <option value="">—</option>
+                    {Array.from({ length: 99 }, (_, i) => i + 1).map((n) => <option key={n} value={n}>{n}</option>)}
+                  </select>
+                </label>
+              </div>
               <Input label="Proveedor" value={form.proveedor ?? ""} onChange={(v) => set("proveedor", v)} />
               <Input label="OC" value={form.oc ?? ""} onChange={(v) => set("oc", v)} />
               <Input label="Sector de intervenciones" value={form.sector_intervenciones ?? ""} onChange={(v) => set("sector_intervenciones", v)} />

@@ -33,6 +33,7 @@ export function ZonaCriticaCard({ registro: r, editor, onEditar, onEliminar }: P
         <div className="p-4 space-y-3">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
             <Fila label="Orden de servicio" value={r.orden_servicio} />
+            <Fila label="Dotación de personal" value={r.dotacion_personal == null ? null : String(r.dotacion_personal)} />
             <Fila label="OC" value={r.oc} />
             <Fila label="Horarios" value={r.horarios} />
             <Fila label="Supervisor" value={r.supervisor_nombre} />

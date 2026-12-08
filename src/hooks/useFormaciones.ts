@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react"
-import type { SocketMessage } from "@insforge/sdk"
-import { insforge } from "../lib/insforge"
+import { supabase } from "../lib/supabase"
 import { calcularDias, ordenarPorCriticidad, semaforo } from "../lib/dates"
 import type { CamposEditables, Formacion, FormacionDB } from "../lib/types"
 import {
@@ -11,13 +10,7 @@ import {
 } from "../lib/typesServicios"
 import { addOp, getOps, removeOp } from "../lib/offline"
 
-const CANAL = "formaciones"
-const EVENTO_CAMBIO = "formacion:changed"
-const EVENTO_BORRADO = "formacion:deleted"
 
-const CANAL_SERVICIOS = "servicios_formaciones"
-const EVENTO_SERVICIO_CAMBIO = "servicio_formacion:changed"
-const EVENTO_SERVICIO_BORRADO = "servicio_formacion:deleted"
 
 // Deriva ultima/anteultima/estado de la formación a partir del historial
 // de lavados. La Situación de la card es la del registro más reciente.
@@ -53,9 +46,9 @@ export function useFormaciones() {
     const ops = await getOps("serviciosFormaciones")
     for (const op of ops) {
       if (op.tipo === "insert") {
-        const { data, error: err } = await insforge.database
+        const { data, error: err } = await supabase
           .from("servicios_formaciones")
-          .upsert(op.campos)
+          .upsert(op.campos as any)
           .select()
           .single()
         if (err) continue
@@ -72,16 +65,16 @@ export function useFormaciones() {
         )
         await removeOp(op.id)
       } else if (op.tipo === "delete") {
-        const { error: err } = await insforge.database
+        const { error: err } = await supabase
           .from("servicios_formaciones")
           .delete()
           .eq("id", op.registroId)
         if (err) continue
         await removeOp(op.id)
       } else {
-        const { error: err } = await insforge.database
+        const { error: err } = await supabase
           .from("servicios_formaciones")
-          .update(op.campos)
+          .update(op.campos as any)
           .eq("id", op.registroId)
         if (err) continue
         await removeOp(op.id)
@@ -94,9 +87,9 @@ export function useFormaciones() {
       return
     }
     for (const op of opsRow) {
-      const { error } = await insforge.database
+      const { error } = await supabase
         .from("formaciones")
-        .update(op.campos)
+        .update(op.campos as any)
         .eq("id", op.registroId)
       if (error) continue
       await removeOp(op.id)
@@ -107,14 +100,14 @@ export function useFormaciones() {
   const load = useCallback(async () => {
     setLoading(true)
     setError(null)
-    let res = await insforge.database.from("formaciones").select("*").eq("archivada", false).order("formacion")
+    let res = await supabase.from("formaciones").select("*").eq("archivada", false).order("formacion")
     // Compatibilidad: si la migración de archivado aún no se aplicó, reintentar sin filtro
     if (res.error) {
-      res = await insforge.database.from("formaciones").select("*").order("formacion")
+      res = await supabase.from("formaciones").select("*").order("formacion")
     }
     const [{ data, error: err }, serviciosRes] = await Promise.all([
       Promise.resolve(res),
-      insforge.database.from("servicios_formaciones").select("*").order("fecha"),
+      supabase.from("servicios_formaciones").select("*").order("fecha"),
     ])
     if (err) {
       setError(err.message)
@@ -166,77 +159,63 @@ export function useFormaciones() {
     window.addEventListener("online", onOnline)
     window.addEventListener("offline", onOffline)
 
-    const onCambio = (msg: SocketMessage) => {
-      const nuevo = msg as unknown as FormacionDB | null
-      if (!nuevo?.id) return
-      if (nuevo.archivada) {
-        setFormaciones((prev) => prev.filter((f) => f.id !== nuevo.id))
-        return
-      }
-      setFormaciones((prev) => {
-        const existe = prev.some((f) => f.id === nuevo.id)
-        if (existe) {
-          return ordenarPorCriticidad(
-            prev.map((f) => (f.id === nuevo.id ? aFormacion(nuevo as FormacionDB, f.historial) : f)),
-          )
+    const channel = supabase
+      .channel("formaciones-changes")
+      .on("postgres_changes", { event: "*", schema: "public", table: "formaciones" }, (payload) => {
+        if (payload.eventType === "DELETE") {
+          const viejo = payload.old as Partial<FormacionDB>
+          if (!viejo?.id) return
+          setFormaciones((prev) => prev.filter((f) => f.id !== viejo.id))
+          return
         }
-        return ordenarPorCriticidad([...prev, aFormacion(nuevo as FormacionDB, [])])
+        const nuevo = payload.new as FormacionDB
+        if (!nuevo?.id) return
+        if (nuevo.archivada) {
+          setFormaciones((prev) => prev.filter((f) => f.id !== nuevo.id))
+          return
+        }
+        setFormaciones((prev) => {
+          const existe = prev.some((f) => f.id === nuevo.id)
+          if (existe) {
+            return ordenarPorCriticidad(prev.map((f) => (f.id === nuevo.id ? aFormacion(nuevo, f.historial) : f)))
+          }
+          return ordenarPorCriticidad([...prev, aFormacion(nuevo, [])])
+        })
       })
-    }
-
-    const onBorrado = (msg: SocketMessage) => {
-      const viejo = msg as unknown as FormacionDB | null
-      if (!viejo?.id) return
-      setFormaciones((prev) => prev.filter((f) => f.id !== viejo.id))
-    }
-
-    const onServicioCambio = (msg: SocketMessage) => {
-      const s = msg as unknown as ServicioFormacionDB | null
-      if (!s?.id) return
-      setFormaciones((prev) =>
-        ordenarPorCriticidad(
-          prev.map((f) => {
-            if (f.id !== s.formacion_id) return f
-            const existe = f.historial.some((x) => x.id === s.id)
-            const hist = existe
-              ? f.historial.map((x) => (x.id === s.id ? (s as ServicioFormacion) : x))
-              : ordenarServicios([...f.historial, s as ServicioFormacion])
-            return derivarFormacion(f, hist)
-          }),
-        ),
-      )
-    }
-
-    const onServicioBorrado = (msg: SocketMessage) => {
-      const viejo = msg as unknown as ServicioFormacionDB | null
-      if (!viejo?.id) return
-      setFormaciones((prev) =>
-        ordenarPorCriticidad(
-          prev.map((f) =>
-            f.id !== viejo.formacion_id ? f : derivarFormacion(f, f.historial.filter((x) => x.id !== viejo.id)),
+      .on("postgres_changes", { event: "*", schema: "public", table: "servicios_formaciones" }, (payload) => {
+        if (payload.eventType === "DELETE") {
+          const viejo = payload.old as Partial<ServicioFormacionDB>
+          if (!viejo?.id) return
+          setFormaciones((prev) =>
+            ordenarPorCriticidad(
+              prev.map((f) => (f.id !== viejo.formacion_id ? f : derivarFormacion(f, f.historial.filter((x) => x.id !== viejo.id)))),
+            ),
+          )
+          return
+        }
+        const sreg = payload.new as ServicioFormacionDB
+        if (!sreg?.id) return
+        setFormaciones((prev) =>
+          ordenarPorCriticidad(
+            prev.map((f) => {
+              if (f.id !== sreg.formacion_id) return f
+              const existe = f.historial.some((x) => x.id === sreg.id)
+              const hist = existe
+                ? f.historial.map((x) => (x.id === sreg.id ? (sreg as ServicioFormacion) : x))
+                : ordenarServicios([...f.historial, sreg as ServicioFormacion])
+              return derivarFormacion(f, hist)
+            }),
           ),
-        ),
-      )
-    }
-
-    insforge.realtime.on(EVENTO_CAMBIO, onCambio)
-    insforge.realtime.on(EVENTO_BORRADO, onBorrado)
-    insforge.realtime.on(EVENTO_SERVICIO_CAMBIO, onServicioCambio)
-    insforge.realtime.on(EVENTO_SERVICIO_BORRADO, onServicioBorrado)
-    void insforge.realtime
-      .connect()
-      .then(() => Promise.all([insforge.realtime.subscribe(CANAL), insforge.realtime.subscribe(CANAL_SERVICIOS)]))
-      .catch((e) => console.error("Error al suscribirse a realtime de formaciones:", e))
+        )
+      })
+      .subscribe((status) => {
+        if (status === "CHANNEL_ERROR") console.error("Error al suscribirse a realtime de formaciones")
+      })
 
     return () => {
       window.removeEventListener("online", onOnline)
       window.removeEventListener("offline", onOffline)
-      insforge.realtime.off(EVENTO_CAMBIO, onCambio)
-      insforge.realtime.off(EVENTO_BORRADO, onBorrado)
-      insforge.realtime.off(EVENTO_SERVICIO_CAMBIO, onServicioCambio)
-      insforge.realtime.off(EVENTO_SERVICIO_BORRADO, onServicioBorrado)
-      insforge.realtime.unsubscribe(CANAL)
-      insforge.realtime.unsubscribe(CANAL_SERVICIOS)
+      void supabase.removeChannel(channel)
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
@@ -264,7 +243,7 @@ export function useFormaciones() {
   )
 
   const agregarServicio = useCallback(
-    async (formacionId: number, fecha: string, situacion: SituacionFormacion) => {
+    async (formacionId: number, fecha: string, situacion: SituacionFormacion, dotacion_personal: number | null) => {
       const base = formacionesRef.current.find((x) => x.id === formacionId)
       if (!base) return
       if (base.historial.some((s) => s.fecha === fecha)) return
@@ -274,10 +253,11 @@ export function useFormaciones() {
         formacion_id: formacionId,
         fecha,
         situacion,
+        dotacion_personal,
         created_at: new Date().toISOString(),
       }
       mutarServicio(formacionId, [...base.historial, temp])
-      await addOp("serviciosFormaciones", tempId, { formacion_id: formacionId, fecha, situacion }, "insert")
+      await addOp("serviciosFormaciones", tempId, { formacion_id: formacionId, fecha, situacion, dotacion_personal }, "insert")
       await refreshPendientes()
       if (navigator.onLine) syncPending()
     },
@@ -285,15 +265,15 @@ export function useFormaciones() {
   )
 
   const aplicarCambioServicio = useCallback(
-    async (servicioId: number, formacionId: number, fecha: string, situacion: SituacionFormacion) => {
+    async (servicioId: number, formacionId: number, fecha: string, situacion: SituacionFormacion, dotacion_personal: number | null) => {
       const base = formacionesRef.current.find((x) => x.id === formacionId)
       if (!base) return
       if (base.historial.some((s) => s.id !== servicioId && s.fecha === fecha)) return
       mutarServicio(
         formacionId,
-        base.historial.map((s) => (s.id === servicioId ? { ...s, fecha, situacion } : s)),
+        base.historial.map((s) => (s.id === servicioId ? { ...s, fecha, situacion, dotacion_personal } : s)),
       )
-      await addOp("serviciosFormaciones", servicioId, { fecha, situacion })
+      await addOp("serviciosFormaciones", servicioId, { fecha, situacion, dotacion_personal })
       await refreshPendientes()
       if (navigator.onLine) syncPending()
     },

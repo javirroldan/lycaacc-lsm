@@ -27,6 +27,7 @@ function DetalleRegistro({ r }: { r: FachadaEntorno }) {
   return (
     <div className="space-y-3">
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+        <Fila label="Dotación de personal" value={r.dotacion_personal == null ? null : String(r.dotacion_personal)} />
         <Fila label="OC" value={r.oc} />
         <Fila label="Sector de intervenciones" value={r.sector_intervenciones} />
         <Fila label="Horarios" value={r.horarios} />

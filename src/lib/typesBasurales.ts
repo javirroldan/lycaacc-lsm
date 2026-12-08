@@ -22,6 +22,7 @@ export interface BasuralDB {
   id: number
   orden_servicio: string | null
   fecha: string | null
+  dotacion_personal: number | null
   proveedor: string | null
   oc: string | null
   domicilio: string | null
@@ -53,6 +54,7 @@ export function basuralVacio(fechaHoy: string): NuevoBasural {
   return {
     orden_servicio: "",
     fecha: fechaHoy,
+    dotacion_personal: null,
     proveedor: "",
     oc: "",
     domicilio: "",

@@ -1,17 +1,17 @@
 import { useCallback, useEffect, useState } from "react"
 import {
-  insforge,
+  supabase,
   fetchRol,
   usuarioAEmail,
   validarCodigo,
   emailDeCuenta,
   passwordDeCuenta,
   type Rol,
-} from "../lib/insforge"
-import type { UserSchema } from "@insforge/sdk"
+} from "../lib/supabase"
+import type { User } from "@supabase/supabase-js"
 
 export function useAuth() {
-  const [usuario, setUsuario] = useState<UserSchema | null>(null)
+  const [usuario, setUsuario] = useState<User | null>(null)
   const [rol, setRol] = useState<Rol>(null)
   const [loading, setLoading] = useState(true)
 
@@ -20,28 +20,28 @@ export function useAuth() {
   }, [])
 
   useEffect(() => {
-    insforge.auth.getCurrentUser().then(({ data }) => {
-      const user = data?.user ?? null
+    void supabase.auth.getSession().then(({ data }) => {
+      const user = data.session?.user ?? null
       setUsuario(user)
       if (user?.id) cargarRol(user.id)
       setLoading(false)
     })
 
-    const off = insforge.auth.onAuthStateChange(() => {
-      insforge.auth.getCurrentUser().then(({ data }) => {
-        const user = data?.user ?? null
-        setUsuario(user)
-        setRol(null)
-        if (user?.id) cargarRol(user.id)
-      })
+    const { data: sub } = supabase.auth.onAuthStateChange((_event, session) => {
+      const user = session?.user ?? null
+      setUsuario(user)
+      setRol(null)
+      if (user?.id) cargarRol(user.id)
+      setLoading(false)
     })
-    return off
+    return () => {
+      sub.subscription.unsubscribe()
+    }
   }, [cargarRol])
 
-  const signIn = useCallback(async (usuario: string, password: string) => {
-    const { data, error } = await insforge.auth.signInWithPassword({
-      method: "password",
-      email: usuarioAEmail(usuario),
+  const signIn = useCallback(async (usuarioNombre: string, password: string) => {
+    const { data, error } = await supabase.auth.signInWithPassword({
+      email: usuarioAEmail(usuarioNombre),
       password,
     })
     if (data?.user) {
@@ -60,8 +60,7 @@ export function useAuth() {
       if (!password) {
         return `Código correcto, pero falta VITE_${tipo.toUpperCase()}_PASSWORD en tu .env.`
       }
-      const { data, error } = await insforge.auth.signInWithPassword({
-        method: "password",
+      const { data, error } = await supabase.auth.signInWithPassword({
         email,
         password,
       })
@@ -75,7 +74,7 @@ export function useAuth() {
   )
 
   const signOut = useCallback(async () => {
-    await insforge.auth.signOut()
+    await supabase.auth.signOut()
   }, [])
 
   return { usuario, rol, loading, signIn, iniciarPorCodigo, signOut }

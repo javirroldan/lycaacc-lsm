@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react"
-import type { SocketMessage } from "@insforge/sdk"
-import { insforge } from "../lib/insforge"
+import { supabase } from "../lib/supabase"
 import type {
   CamposEditablesLavado,
   Lavado,
@@ -12,9 +11,6 @@ import { addOp, getOps, removeOp } from "../lib/offline"
 import { fechaHoy } from "../lib/dates"
 import { ordenarPorRecienteLavado } from "../lib/typesLavado"
 
-const CANAL = "lavados"
-const EVENTO_CAMBIO = "lavado:changed"
-const EVENTO_BORRADO = "lavado:deleted"
 
 export function useLavados() {
   const [lavados, setLavados] = useState<Lavado[]>([])
@@ -36,7 +32,7 @@ export function useLavados() {
     if (ops.length === 0) return
     for (const op of ops) {
       if (op.tipo === "insert") {
-        const { data, error: err } = await insforge.database
+        const { data, error: err } = await supabase
           .from("lavados")
           .insert([op.campos])
           .select()
@@ -51,14 +47,14 @@ export function useLavados() {
         )
         await removeOp(op.id)
       } else if (op.tipo === "delete") {
-        const { error: err } = await insforge.database
+        const { error: err } = await supabase
           .from("lavados")
           .delete()
           .eq("id", op.registroId)
         if (err) continue
         await removeOp(op.id)
       } else {
-        const { error: err } = await insforge.database
+        const { error: err } = await supabase
           .from("lavados")
           .update(op.campos)
           .eq("id", op.registroId)
@@ -71,7 +67,7 @@ export function useLavados() {
 
   const load = useCallback(async () => {
     setLoading(true)
-    const { data, error: err } = await insforge.database
+    const { data, error: err } = await supabase
       .from("lavados")
       .select("*")
       .order("created_at", { ascending: false })
@@ -95,37 +91,31 @@ export function useLavados() {
     window.addEventListener("online", onOnline)
     window.addEventListener("offline", onOffline)
 
-    const onCambio = (msg: SocketMessage) => {
-      const nuevo = msg as unknown as LavadoDB | null
-      if (!nuevo?.id) return
-      setLavados((prev) => {
-        const existe = prev.some((l) => l.id === nuevo.id)
-        if (existe) {
-          return prev.map((l) => (l.id === nuevo.id ? (nuevo as Lavado) : l))
+    const channel = supabase
+      .channel("lavados-changes")
+      .on("postgres_changes", { event: "*", schema: "public", table: "lavados" }, (payload) => {
+        if (payload.eventType === "DELETE") {
+          const viejo = payload.old as Partial<LavadoDB>
+          if (!viejo?.id) return
+          setLavados((prev) => prev.filter((l) => l.id !== viejo.id))
+          return
         }
-        return ordenarPorRecienteLavado([nuevo as Lavado, ...prev.filter((l) => l.id !== nuevo.id)])
+        const nuevo = payload.new as LavadoDB
+        if (!nuevo?.id) return
+        setLavados((prev) => {
+          const existe = prev.some((l) => l.id === nuevo.id)
+          if (existe) return prev.map((l) => (l.id === nuevo.id ? (nuevo as Lavado) : l))
+          return ordenarPorRecienteLavado([nuevo as Lavado, ...prev.filter((l) => l.id !== nuevo.id)])
+        })
       })
-    }
-
-    const onBorrado = (msg: SocketMessage) => {
-      const viejo = msg as unknown as LavadoDB | null
-      if (!viejo?.id) return
-      setLavados((prev) => prev.filter((l) => l.id !== viejo.id))
-    }
-
-    insforge.realtime.on(EVENTO_CAMBIO, onCambio)
-    insforge.realtime.on(EVENTO_BORRADO, onBorrado)
-    void insforge.realtime
-      .connect()
-      .then(() => insforge.realtime.subscribe(CANAL))
-      .catch((e) => console.error("Error al suscribirse a realtime de lavados:", e))
+      .subscribe((status) => {
+        if (status === "CHANNEL_ERROR") console.error("Error al suscribirse a realtime de lavados")
+      })
 
     return () => {
       window.removeEventListener("online", onOnline)
       window.removeEventListener("offline", onOffline)
-      insforge.realtime.off(EVENTO_CAMBIO, onCambio)
-      insforge.realtime.off(EVENTO_BORRADO, onBorrado)
-      insforge.realtime.unsubscribe(CANAL)
+      void supabase.removeChannel(channel)
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])

@@ -1,14 +1,14 @@
 import { useEffect, useMemo, useState } from "react"
 import { Archive, ChevronDown, ChevronUp, LogOut, Pencil, Plus, RefreshCw, Save, Settings } from "lucide-react"
 import { ConfirmModal } from "./ConfirmModal"
-import { insforge } from "../lib/insforge"
+import { supabase } from "../lib/supabase"
 import { guardarSemaforosConfig, type SemaforosConfig } from "../lib/semaforoConfig"
 import type { Formacion } from "../lib/types"
 import type { Locomotora } from "../lib/typesLocomotoras"
 import type { Lavado } from "../lib/typesLavado"
 
 interface Props {
-  rol: "admin" | "editor" | "gerencia" | "editor_formaciones_locomotoras" | "editor_lavado" | null
+  rol: "admin" | "editor" | "gerencia" | "editor_formaciones_locomotoras" | "editor_lavado" | "editor_basurales" | "editor_zona_critica" | "editor_fachada_entorno" | null
   ahora: string
   onSalir: () => void
   semaforos: SemaforosConfig
@@ -111,7 +111,7 @@ export function AdminPage({ rol, ahora, onSalir, semaforos, onSemaforosChange, f
     const n = Number.parseInt(nuevaFormacion, 10)
     if (!Number.isFinite(n) || n < 1) { setMsgForm({ tipo: "error", texto: "Ingresá un número de formación válido (>= 1)." }); return }
     setBusyForm(true); setMsgForm(null)
-    const { error } = await insforge.database.rpc("admin_crear_formacion", { p_formacion: n, p_estado: "fuera-servicio", p_descripcion: null })
+    const { error } = await supabase.rpc("admin_crear_formacion", { p_formacion: n, p_estado: "fuera-servicio", p_descripcion: null })
     setBusyForm(false)
     if (error) { setMsgForm({ tipo: "error", texto: error.message }); return }
     setNuevaFormacion("")
@@ -123,7 +123,7 @@ export function AdminPage({ rol, ahora, onSalir, semaforos, onSemaforosChange, f
     const n = Number.parseInt(nuevoNumero, 10)
     if (!Number.isFinite(n) || n < 1) { setMsgForm({ tipo: "error", texto: "Ingresá un número válido (>= 1)." }); return }
     setBusyForm(true); setMsgForm(null)
-    const { error } = await insforge.database.rpc("admin_renumerar_formacion", { p_id: f.id, p_nuevo_numero: n })
+    const { error } = await supabase.rpc("admin_renumerar_formacion", { p_id: f.id, p_nuevo_numero: n })
     setBusyForm(false)
     if (error) { setMsgForm({ tipo: "error", texto: error.message }); return }
     setEditFormId(null); setNuevoNumero("")
@@ -140,7 +140,7 @@ export function AdminPage({ rol, ahora, onSalir, semaforos, onSemaforosChange, f
     if (!confirmArchivarForm) return
     const f = confirmArchivarForm
     setBusyForm(true); setMsgForm(null)
-    const { error } = await insforge.database.rpc("admin_archivar_formacion", { p_id: f.id, p_archivar: true })
+    const { error } = await supabase.rpc("admin_archivar_formacion", { p_id: f.id, p_archivar: true })
     setBusyForm(false)
     if (error) { setMsgForm({ tipo: "error", texto: error.message }); return }
     setConfirmArchivarForm(null); setConfirmArchivarForm2(false)
@@ -152,7 +152,7 @@ export function AdminPage({ rol, ahora, onSalir, semaforos, onSemaforosChange, f
     const nombre = nuevaLoco.trim()
     if (!nombre) { setMsgLoco({ tipo: "error", texto: "Ingresá un identificador para la locomotora." }); return }
     setBusyLoco(true); setMsgLoco(null)
-    const { error } = await insforge.database.rpc("admin_crear_locomotora", { p_locomotora: nombre, p_servicio: nuevoServicioLoco, p_estado: "en-servicio", p_descripcion: null })
+    const { error } = await supabase.rpc("admin_crear_locomotora", { p_locomotora: nombre, p_servicio: nuevoServicioLoco, p_estado: "en-servicio", p_descripcion: null })
     setBusyLoco(false)
     if (error) { setMsgLoco({ tipo: "error", texto: error.message }); return }
     setNuevaLoco("")
@@ -164,7 +164,7 @@ export function AdminPage({ rol, ahora, onSalir, semaforos, onSemaforosChange, f
     const nombre = nuevoNombreLoco.trim()
     if (!nombre) { setMsgLoco({ tipo: "error", texto: "Ingresá un identificador válido." }); return }
     setBusyLoco(true); setMsgLoco(null)
-    const { error } = await insforge.database.rpc("admin_renombrar_locomotora", { p_id: l.id, p_nuevo_nombre: nombre })
+    const { error } = await supabase.rpc("admin_renombrar_locomotora", { p_id: l.id, p_nuevo_nombre: nombre })
     setBusyLoco(false)
     if (error) { setMsgLoco({ tipo: "error", texto: error.message }); return }
     setEditLocoId(null); setNuevoNombreLoco("")
@@ -181,7 +181,7 @@ export function AdminPage({ rol, ahora, onSalir, semaforos, onSemaforosChange, f
     if (!confirmArchivarLoco) return
     const l = confirmArchivarLoco
     setBusyLoco(true); setMsgLoco(null)
-    const { error } = await insforge.database.rpc("admin_archivar_locomotora", { p_id: l.id, p_archivar: true })
+    const { error } = await supabase.rpc("admin_archivar_locomotora", { p_id: l.id, p_archivar: true })
     setBusyLoco(false)
     if (error) { setMsgLoco({ tipo: "error", texto: error.message }); return }
     setConfirmArchivarLoco(null); setConfirmArchivarLoco2(false)

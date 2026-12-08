@@ -39,6 +39,7 @@ export interface ZonaCriticaDB {
   id: number
   orden_servicio: string | null
   fecha: string | null
+  dotacion_personal: number | null
   proveedor: string | null
   oc: string | null
   sector_intervenciones: string | null
@@ -68,6 +69,7 @@ export function zonaCriticaVacia(fechaHoy: string): NuevaZonaCritica {
   return {
     orden_servicio: "",
     fecha: fechaHoy,
+    dotacion_personal: null,
     proveedor: "",
     oc: "",
     sector_intervenciones: "",

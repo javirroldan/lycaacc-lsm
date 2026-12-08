@@ -6,7 +6,7 @@ import { InfoModal } from "./InfoModal"
 import { StatsCards } from "./StatsCards"
 import { SyncBadge } from "./SyncBadge"
 import type { useFormaciones } from "../hooks/useFormaciones"
-import { insforgeConfigurado } from "../lib/insforge"
+import { supabaseConfigurado } from "../lib/supabase"
 import { leyendaSemaforo } from "../lib/semaforo"
 import type { UmbralesSemaforo } from "../lib/semaforoConfig"
 
@@ -16,7 +16,7 @@ interface Props {
   datos: UseFormacionesResult
   esEditor: boolean
   esGerencia: boolean
-  rol: "admin" | "editor" | "gerencia" | "editor_formaciones_locomotoras" | "editor_lavado" | null
+  rol: "admin" | "editor" | "gerencia" | "editor_formaciones_locomotoras" | "editor_lavado" | "editor_basurales" | "editor_zona_critica" | "editor_fachada_entorno" | null
   ahora: string
   onSalir: () => void
   umbrales: UmbralesSemaforo
@@ -62,7 +62,7 @@ export function FormacionesPage({ datos, esEditor, esGerencia, rol, ahora, onSal
         </div>
 
         <div className="mt-3 flex gap-2 flex-wrap items-center">
-          {insforgeConfigurado && (
+          {supabaseConfigurado && (
             <SyncBadge online={online} pendientes={pendientes} onSync={() => void syncPending()} />
           )}
         </div>
@@ -107,8 +107,8 @@ export function FormacionesPage({ datos, esEditor, esGerencia, rol, ahora, onSal
                     editor={esEditor}
                     umbrales={umbrales}
                     onCambio={(id, c) => void aplicarCambio(id, c)}
-                    onAgregarServicio={(formacionId, fecha, situacion) => void agregarServicio(formacionId, fecha, situacion)}
-                    onCambioServicio={(servicioId, formacionId, fecha, situacion) => void aplicarCambioServicio(servicioId, formacionId, fecha, situacion)}
+                    onAgregarServicio={(formacionId, fecha, situacion, dotacion_personal) => void agregarServicio(formacionId, fecha, situacion, dotacion_personal)}
+                    onCambioServicio={(servicioId, formacionId, fecha, situacion, dotacion_personal) => void aplicarCambioServicio(servicioId, formacionId, fecha, situacion, dotacion_personal)}
                     onEliminarServicio={(servicioId, formacionId) => void eliminarServicio(servicioId, formacionId)}
                   />
                 ))}
@@ -127,8 +127,8 @@ export function FormacionesPage({ datos, esEditor, esGerencia, rol, ahora, onSal
                         editor={esEditor}
                         umbrales={umbrales}
                         onCambio={(id, c) => void aplicarCambio(id, c)}
-                        onAgregarServicio={(formacionId, fecha, situacion) => void agregarServicio(formacionId, fecha, situacion)}
-                        onCambioServicio={(servicioId, formacionId, fecha, situacion) => void aplicarCambioServicio(servicioId, formacionId, fecha, situacion)}
+                        onAgregarServicio={(formacionId, fecha, situacion, dotacion_personal) => void agregarServicio(formacionId, fecha, situacion, dotacion_personal)}
+                        onCambioServicio={(servicioId, formacionId, fecha, situacion, dotacion_personal) => void aplicarCambioServicio(servicioId, formacionId, fecha, situacion, dotacion_personal)}
                         onEliminarServicio={(servicioId, formacionId) => void eliminarServicio(servicioId, formacionId)}
                       />
                     ))}

@@ -11,7 +11,7 @@ import { LavadoInfoModal } from "./LavadoInfoModal"
 import type { useLavados } from "../hooks/useLavados"
 import { ordenarPorRecienteLavado, type Lavado } from "../lib/typesLavado"
 import { fechaHoy } from "../lib/dates"
-import { insforgeConfigurado } from "../lib/insforge"
+import { supabaseConfigurado } from "../lib/supabase"
 
 export type UseLavadosResult = ReturnType<typeof useLavados>
 
@@ -20,7 +20,7 @@ interface Props {
   formacionesActivas: number[]
   esEditor: boolean
   esGerencia: boolean
-  rol: "admin" | "editor" | "gerencia" | "editor_formaciones_locomotoras" | "editor_lavado" | null
+  rol: "admin" | "editor" | "gerencia" | "editor_formaciones_locomotoras" | "editor_lavado" | "editor_basurales" | "editor_zona_critica" | "editor_fachada_entorno" | null
   ahora: string
   onSalir: () => void
 }
@@ -99,7 +99,7 @@ export function LavadoPage({ datos, formacionesActivas, esEditor, esGerencia, ro
         <div className="flex items-center gap-2 mt-3 flex-wrap min-h-[26px]"></div>
 
         <div className="mt-3 flex gap-2 flex-wrap items-center">
-          {insforgeConfigurado && (
+          {supabaseConfigurado && (
             <SyncBadge online={online} pendientes={pendientes} onSync={() => void syncPending()} />
           )}
         </div>
