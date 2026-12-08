@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react"
-import { AlertTriangle, Building2, Settings, Trash2 } from "lucide-react"
+import { Settings } from "lucide-react"
 import { AuthView, LoadingScreen } from "./components/AuthView"
 import { FloatingNav } from "./components/FloatingNav"
 import { FormacionesPage } from "./components/FormacionesPage"
@@ -154,7 +154,7 @@ export default function App() {
                 {
                   key: "basurales" as const,
                   label: "Basurales",
-                  icon: <Trash2 className="h-5 w-5" />,
+                  icon: <img src="/icons/basurales.png" alt="Basurales" className="h-5 w-5 object-contain" />,
                   active: pagina === "basurales",
                   onClick: () => setPagina("basurales" as Pagina),
                   activeText: "text-teal-600",
@@ -163,7 +163,7 @@ export default function App() {
                 {
                   key: "zona_critica" as const,
                   label: "Z. crítica",
-                  icon: <AlertTriangle className="h-5 w-5" />,
+                  icon: <img src="/icons/zona-critica.png" alt="Zona crítica" className="h-5 w-5 object-contain" />,
                   active: pagina === "zona_critica",
                   onClick: () => setPagina("zona_critica" as Pagina),
                   activeText: "text-rose-600",
@@ -172,7 +172,7 @@ export default function App() {
                 {
                   key: "fachada_entorno" as const,
                   label: "Fachada",
-                  icon: <Building2 className="h-5 w-5" />,
+                  icon: <img src="/icons/fachada-entorno.png" alt="Fachada entorno" className="h-5 w-5 object-contain" />,
                   active: pagina === "fachada_entorno",
                   onClick: () => setPagina("fachada_entorno" as Pagina),
                   activeText: "text-violet-600",
