@@ -81,7 +81,7 @@ export function BasuralesPage({ datos, esEditor, esGerencia, rol, ahora, onSalir
         </div>
         <div className="mt-3 flex gap-2 flex-wrap items-center justify-between">
           <div className="flex gap-2 flex-wrap">
-            {esEditor && <InformeButton tipo="basurales" datos={basurales} tema="teal" tituloModal="Informe de basurales" />}
+            {rol === "admin" && <InformeButton tipo="basurales" datos={basurales} tema="teal" tituloModal="Informe de basurales" />}
           </div>
           <div className="flex gap-2 flex-wrap">
             {esGerencia && <InformeButton tipo="basurales" datos={basurales} tema="teal" tituloModal="Informe de basurales" etiqueta="GGO informe" />}

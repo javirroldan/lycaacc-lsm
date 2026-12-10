@@ -110,7 +110,7 @@ export function FachadaPage({ datos, esEditor, esGerencia, rol, ahora, onSalir }
         </div>
         <div className="mt-3 flex gap-2 flex-wrap items-center justify-between">
           <div className="flex gap-2 flex-wrap">
-            {esEditor && <InformeButton tipo="fachada_entorno" datos={registros} tema="violeta" tituloModal="Informe de fachada entorno" />}
+            {rol === "admin" && <InformeButton tipo="fachada_entorno" datos={registros} tema="violeta" tituloModal="Informe de fachada entorno" />}
           </div>
           <div className="flex gap-2 flex-wrap">
             {esGerencia && <InformeButton tipo="fachada_entorno" datos={registros} tema="violeta" tituloModal="Informe de fachada entorno" etiqueta="GGO informe" />}

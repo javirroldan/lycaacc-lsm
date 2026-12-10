@@ -51,7 +51,7 @@ export function ZonaCriticaPage({ datos, esEditor, esGerencia, rol, ahora, onSal
         <div className="mt-3 flex gap-2 flex-wrap items-center">{supabaseConfigurado && <SyncBadge online={online} pendientes={pendientes} onSync={() => void syncPending()} />}</div>
         <div className="mt-3 flex gap-2 flex-wrap items-center justify-between">
           <div className="flex gap-2 flex-wrap">
-            {esEditor && <InformeButton tipo="zona_critica" datos={registros} tema="rose" tituloModal="Informe de zona crítica" />}
+            {rol === "admin" && <InformeButton tipo="zona_critica" datos={registros} tema="rose" tituloModal="Informe de zona crítica" />}
           </div>
           <div className="flex gap-2 flex-wrap">
             {esGerencia && <InformeButton tipo="zona_critica" datos={registros} tema="rose" tituloModal="Informe de zona crítica" etiqueta="GGO informe" />}
